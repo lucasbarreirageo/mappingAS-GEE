@@ -231,8 +231,8 @@ function showTab(n) {
   MAS.TAB_NAMES.forEach(function (k) { MAS.tabButtons[k].setLabel(k === n ? '[ ' + k + ' ]' : k); });
   MAS.APP.addMode = n === 'Add points' && !!MAS.addChk.getValue();
 }
-function tabHead(tab, t) { var l = ui.Label(t, {fontWeight: 'bold', fontSize: '15px', margin: '12px 8px 4px 8px'}); MAS.TABS[tab].add(l); return l; }
-function tabNote(tab, t) { var l = ui.Label(t, {fontSize: '12px', color: '#444', whiteSpace: 'pre-wrap'}); MAS.TABS[tab].add(l); return l; }
+function tabHead(tab, t) { if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'h', text: t}); var l = ui.Label(t, {fontWeight: 'bold', fontSize: '15px', margin: '12px 8px 4px 8px'}); MAS.TABS[tab].add(l); return l; }
+function tabNote(tab, t) { if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'p', text: t}); var l = ui.Label(t, {fontSize: '12px', color: '#444', whiteSpace: 'pre-wrap'}); MAS.TABS[tab].add(l); return l; }
 function tabAdd(tab, w) { MAS.TABS[tab].add(w); return w; }
 function placeholder(tab, txt) { MAS.TABS[tab].clear(); tabNote(tab, txt); }
 // Feature collections sent to the client are converted to plain lists of dictionaries

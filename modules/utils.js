@@ -17,6 +17,8 @@ var MAS = null;   // shared namespace, set by define()
 
 exports.define = function (ns) {
   MAS = ns;
+  MAS.b64encode = b64encode;
+  MAS.b64utf8 = b64utf8;
   MAS.stripAccents = stripAccents;
   MAS.trim = trim;
   MAS.normCountry = normCountry;
@@ -158,9 +160,15 @@ function dataTable(header, rows) {
   }
   return {cols: cols, rows: out};
 }
-function tableChart(header, rows) { return ui.Chart(dataTable(header, rows), 'Table', {pageSize: 40}, undefined, true); }
+function tableChart(header, rows) {
+  if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'table', header: header.map(function (h) { return h[0]; }), rows: rows});   // tab export (exporter)
+  return ui.Chart(dataTable(header, rows), 'Table', {pageSize: 40}, undefined, true);
+}
 // Every chart is downloadable: the expand icon opens it with PNG / SVG / CSV download buttons.
-function mkChart(dt, type, opts) { return ui.Chart(dt, type, opts, undefined, true); }
+function mkChart(dt, type, opts) {
+  if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'chart', type: type, dt: dt, opts: opts});   // tab export (exporter)
+  return ui.Chart(dt, type, opts, undefined, true);
+}
 function level1Of(code) { return MAS.CODE_LEVEL1[code] || 'NonVegetated'; }
 function TC() {
   return MAS.THEME.dark ? {bg: '#16181b', border: '#2c2f33', text: '#f2f2f2', sub: '#bdbdbd', grid: '#2c2f33', chip: '#22313a'}
@@ -176,7 +184,24 @@ function card(title) {
   var c = TC();
   var p = ui.Panel({style: {backgroundColor: c.bg, border: '1px solid ' + c.border, padding: '8px', margin: '8px 4px'}});
   p.add(ui.Label(title, {fontWeight: 'bold', fontSize: '16px', color: c.text, backgroundColor: c.bg}));
+  if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'card', text: title});
   return p;
 }
-function cardLabel(txt, extra) { var c = TC(); return ui.Label(txt, merge({fontSize: '12px', color: c.sub, backgroundColor: c.bg, whiteSpace: 'pre-wrap'}, extra || {})); }
+function cardLabel(txt, extra) { var c = TC(); if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'p', text: txt, small: true}); return ui.Label(txt, merge({fontSize: '12px', color: c.sub, backgroundColor: c.bg, whiteSpace: 'pre-wrap'}, extra || {})); }
 function cardRow(widgets) { var c = TC(); return ui.Panel(widgets, ui.Panel.Layout.flow('horizontal', true), {backgroundColor: c.bg}); }
+
+// base64 of a binary string (bytes 0-255) and of a text (as UTF-8): the Code Editor has no btoa.
+// Files built in the browser are offered as data links with a MIME type the browser downloads instead of showing
+// (Chrome shows a blank page for data links it would display, such as text/plain).
+var B64C = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64encode(s) {
+  var o = [], n = s.length, i = 0, v;
+  for (; i + 2 < n; i += 3) {
+    v = (s.charCodeAt(i) << 16) | (s.charCodeAt(i + 1) << 8) | s.charCodeAt(i + 2);
+    o.push(B64C.charAt(v >> 18 & 63) + B64C.charAt(v >> 12 & 63) + B64C.charAt(v >> 6 & 63) + B64C.charAt(v & 63));
+  }
+  if (n - i === 1) { v = s.charCodeAt(i) << 16; o.push(B64C.charAt(v >> 18 & 63) + B64C.charAt(v >> 12 & 63) + '=='); }
+  else if (n - i === 2) { v = (s.charCodeAt(i) << 16) | (s.charCodeAt(i + 1) << 8); o.push(B64C.charAt(v >> 18 & 63) + B64C.charAt(v >> 12 & 63) + B64C.charAt(v >> 6 & 63) + '='); }
+  return o.join('');
+}
+function b64utf8(t) { return b64encode(unescape(encodeURIComponent(t))); }

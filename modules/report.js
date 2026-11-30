@@ -36,7 +36,7 @@ exports.define = function (ns) {
 };
 
 exports.run = function () {
-  MAS.APP_VERSION = 'mappingAS GEE 2.0.0';
+  MAS.APP_VERSION = 'mappingAS GEE 2.1.0';
   MAS.GROUP_COLORS = {natural: '#1f8d49', anthropic: '#ffd966', water: '#2532e4', other: '#d4271e'};
 };
 
@@ -406,7 +406,7 @@ function reportDownload(R, panel) {
   try { html = buildReport(R); } catch (e) { panel.add(ui.Label('Report error: ' + e.message, {color: '#b30000', fontSize: '12px'})); return; }
   var name = MAS.safeName(R.cfg.species) + '_report.html';
   var l = ui.Label('⬇ ' + name + ' (' + MAS.fmt(html.length / 1024, 0) + ' KB)', {color: '#1a5fb4', fontSize: '13px', fontWeight: 'bold'});
-  var b64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(html))) : null;
+  var b64 = MAS.b64utf8(html);
   if (b64) l.setUrl('data:application/octet-stream;base64,' + b64);
   panel.add(l);
   panel.add(ui.Label((pend.length ? 'Still loading: ' + pend.join(', ') + ' - those sections will say so; generate again when the progress panel finishes. ' : '') +
@@ -450,7 +450,7 @@ function batchSpatial(panel) {
   var gj = JSON.stringify({type: 'FeatureCollection', name: 'batch_' + nsp + '_species', features: feats});
   var l = ui.Label('⬇ All species: EOO + AOO cells + records (GeoJSON, ' + feats.length + ' features, ' + MAS.fmt(gj.length / 1024, 0) + ' KB)',
     {color: '#1a5fb4', fontSize: '13px', fontWeight: 'bold'});
-  if (typeof btoa === 'function') l.setUrl('data:application/geo+json;base64,' + btoa(unescape(encodeURIComponent(gj))));
+  l.setUrl('data:application/geo+json;base64,' + MAS.b64utf8(gj));
   panel.add(l);
   panel.add(ui.Label('One file with the property "layer" = EOO, AOO cell or record (filter by it in QGIS/ArcGIS). Built in the browser: rename to .geojson if needed.', MAS.S.small));
   ['EOO', 'AOO cell', 'record'].forEach(function (lay) {

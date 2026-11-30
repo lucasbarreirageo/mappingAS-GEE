@@ -254,7 +254,7 @@ function mapHtml(R, panel) {
     };
     var html = buildHtml(data);
     l.setValue('Download map (HTML) - interactive Leaflet map');
-    var b64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(html))) : null;
+    var b64 = MAS.b64utf8(html);
     if (b64) l.setUrl('data:application/octet-stream;base64,' + b64);
     panel.add(ui.Label('If your browser saves the file as "download", rename it to map.html. If the link does not download, ' +
       'copy everything in the box below and save it as a .html file. Records, EOO, AOO cells and legend are embedded; the ' +

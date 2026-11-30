@@ -54,7 +54,7 @@ exports.run = function () {
     'VanDerWal, J., Shoo, L.P., Graham, C. & Williams, S.E. 2009. Selecting pseudo-absence data for presence-only distribution modeling: how far should you stray from what you know? Ecological Modelling 220: 589-594.'];
 };
 
-function b64(txt) { return typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(txt))) : null; }
+function b64(txt) { return MAS.b64utf8(txt); }
 function fileLink(panel, name, text, mime, note) {
   panel.clear();
   var l = ui.Label('⬇ ' + name + ' (' + MAS.fmt(text.length / 1024, 0) + ' KB)', {color: '#1a5fb4', fontSize: '13px', fontWeight: 'bold'});

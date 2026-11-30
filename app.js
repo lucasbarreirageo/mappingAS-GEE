@@ -1,5 +1,5 @@
 /******************************************************************************
- * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.0.0 (main script)
+ * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.1.0 (main script)
  * EOO / AOO, locations, land-use/land-cover (MapBiomas or Sentinel-2/Esri),
  * time series, protected areas (WDPA) and IUCN Criterion B assessment, for
  * species occurring in one or several countries.
@@ -106,9 +106,12 @@
  *   redlist      Red List tab
  *   sdm          bioclimate model
  *   documents    IUCN documents and files
+ *   exporter     Word export of the tabs and spatial data
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.1.0  export card at the end of each tab (Word with texts, tables, charts and settings), Word of all
+ *          tabs and a spatial data panel (Summary tab); browser-made files download in the Code Editor.
  *   2.0.0  split into modules (no change in the results); bioclimate model with TSS, Boyce index,
  *          jackknife for < 25 records, down-sampled Random Forest, 10,000 background points,
  *          max-SSS thresholds, block size from spatial autocorrelation and dispersal scenarios.
@@ -140,6 +143,7 @@ var MODULES = [
   require('users/paleomapas/mappingAS-dev:modules/redlist.js'),
   require('users/paleomapas/mappingAS-dev:modules/sdm.js'),
   require('users/paleomapas/mappingAS-dev:modules/documents.js'),
+  require('users/paleomapas/mappingAS-dev:modules/exporter.js'),
   require('users/paleomapas/mappingAS-dev:modules/welcome.js')
 ];
 

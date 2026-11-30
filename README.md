@@ -2,7 +2,7 @@
 
 **Preliminary IUCN Red List assessments in Google Earth Engine**
 
-Version 2.0.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
+Version 2.1.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
 
 mappingAS GEE turns a table of occurrence records into a documented, preliminary IUCN Red List assessment. It
 computes the range parameters of Criterion B, measures habitat loss and fragmentation from annual land-cover
@@ -210,6 +210,9 @@ mappingAS, Protected Planet or terrestrial-only filters.
 
 | Output | Where |
 |---|---|
+| **Word document of a tab** (.docx): texts, tables and charts (SVG images, Word 2016/365 or later) and the settings of the run | "Export this tab" card at the end of each tab |
+| **Word document of all tabs** | Summary tab, "Export all tabs" |
+| **All spatial layers**: vectors (EOO, AOO cells, location cells, records, subpopulations, protected areas, IUCN map) in GeoJSON/KML/KMZ/SHP/CSV, and every raster as GeoTIFF links or Drive export tasks | Summary tab, "Spatial data (all layers)" |
 | HTML report (all tabs, criteria and figures in one file) | Summary tab |
 | CSV tables of every tab (series, transitions, habitat, threats, climate, protected areas, records) | Each tab |
 | Word supplementary information (IUCN format) | Red List tab |
@@ -269,6 +272,7 @@ modules/iucn_coding.js IUCN data from Earth Engine and coded fields, narratives,
 modules/redlist.js     Red List tab
 modules/sdm.js         bioclimate model (screening, Maxent, Random Forest, evaluation, projections)
 modules/documents.js   Word supplementary information, SIS tables, IUCN attributes
+modules/exporter.js    Word export of each tab and of all tabs, spatial data panel
 modules/welcome.js     welcome screen
 ```
 
@@ -281,6 +285,13 @@ modules/welcome.js     welcome screen
 function of another one as `MAS.name(...)`, and shared state (for example `MAS.APP.current`, the species being
 assessed) is read and written the same way. Functions used only inside a module are called directly. Each
 module starts with a header listing its content, the modules it uses and the shared state it creates.
+
+**Tab exports.** While `MAS.CAPTURE` is on, the helpers that draw tab content (`tabHead`, `tabNote`, `card`,
+`cardLabel`, `mkChart`, `tableChart`, `dlLink`) also record what they draw. `exporter.js` draws a tab again with
+the capture on, turns the records into Word blocks (charts redrawn as SVG), reads the tables that live on the
+servers, and zips the document in the browser (deflate, in small steps). The file is offered as a data link (up to
+about 1.4 MB); every table also keeps its own CSV link in the tab. A new tab gets its export card with
+`MAS.tabExport(R, 'Tab name')` at the end of its drawing function and an entry in `MAS.EXPORT_TABS`.
 
 ---
 
@@ -344,6 +355,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.1.0** | Export card at the end of each tab (Word with texts, tables, charts and settings), Word of all tabs and a spatial data panel with every vector and raster layer (Summary tab). Files built in the browser (Word, HTML report, SIS tables, GeoJSON) now download in the Code Editor (own base64 encoder). Variable screening in steps (no browser freeze). |
 | **2.0.0** | Split into modules (`app.js` + `modules/`), same results as the single-file version. Bioclimate model: TSS, continuous Boyce index, jackknife for < 25 records, down-sampled Random Forest, 10,000 background points, maximum sensitivity + specificity threshold, block size from spatial autocorrelation, limited dispersal with no/full dispersal as sensitivity, variable screening (univariate AUC, correlation, VIF). |
 | 1.x | Single-file app: range parameters, land cover, habitat, threats, climate and climatic niche exposure, protected areas, Red List tab, IUCN documents, welcome screen, batch mode with tables, charts and rasters for all species. |
 
@@ -351,7 +363,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 ## 11. How to cite
 
-Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.0.0.
+Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.1.0.
 https://github.com/lucasbarreirageo/mappingAS-GEE
 
 Please also cite the R package mappingAS (https://github.com/lucasbarreirageo/mappingAS), the IUCN documents
@@ -429,14 +441,3 @@ habitat com MapBiomas ou Esri (Critério A), fogo, desmatamento, clima e exposi�
 bioclimático para o Critério A3, áreas protegidas, critérios A–E com faixas plausíveis e os documentos de apoio da
 IUCN (Word, tabelas do SIS, arquivos espaciais). Funciona no navegador, sem instalar nada, para espécies de um ou
 vários países. Os resultados são preliminares e precisam ser revisados por especialistas na espécie.
-
-
-```
-
-The first push asks for credentials: generate them at https://earthengine.googlesource.com/new-password.
-The same files can be pushed to GitHub.
-
-## Citation
-
-Barreira, L. (2026). mappingAS: preliminary IUCN Red List assessments in Google Earth Engine.
-Version 2.0.0. https://github.com/lucasbarreirageo/mappingAS

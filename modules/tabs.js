@@ -111,6 +111,7 @@ function renderConversionTab(R) {
   var CH = [['Extent', 'string'], ['Year', 'number'], ['Code', 'number'], ['Class', 'string'], ['Group', 'string'], ['km2', 'number'], ['Percent', 'number']];
   MAS.dlLink(dl, 'Classes ' + y + ' (CSV)', MAS.rowsFC(CH, crow), 'csv', MAS.safeName(R.cfg.species) + '_classes_' + y, MAS.colsOf(CH));
   MAS.dlLink(dl, 'Transitions by country and protection (CSV)', MAS.transTableFC(R, R.scaleC), 'csv', MAS.safeName(R.cfg.species) + '_transitions', MAS.TRANS_COLS);
+  MAS.tabExport(R, 'Conversion');
 }
 function renderPATab(R) {
   var T = 'Protected areas';
@@ -180,6 +181,7 @@ function renderPATab(R) {
   MAS.tabHead(T, 'Downloads');
   var dl = ui.Panel(); MAS.tabAdd(T, dl);
   MAS.dlLink(dl, 'Protected-area list for the whole EOO (CSV)', MAS.paListFC(R, R.eooGeom || R.cellsGeom), 'csv', MAS.safeName(R.cfg.species) + '_protected_areas', MAS.PA_COLS);
+  MAS.tabExport(R, 'Protected areas');
 }
 function renderTimeSeriesTab(R) {
   var T = 'Time series';
@@ -266,6 +268,7 @@ function renderTimeSeriesTab(R) {
   MAS.dlLink(dl, 'Trend table (CSV)', MAS.rowsFC(MAS.TREND_HEADER, tr), 'csv', MAS.safeName(R.cfg.species) + '_trends', MAS.colsOf(MAS.TREND_HEADER));
   MAS.dlLink(dl, 'Annual land cover by country and protection, all classes (CSV)', MAS.lulcTable(R, R.scaleC, R.tsYears), 'csv',
     MAS.safeName(R.cfg.species) + '_land_cover_series', MAS.LULC_COLS);
+  MAS.tabExport(R, 'Time series');
 }
 function recalcSeries(R, step) {
   R.tsStep = step; R.tsYears = MAS.seriesYears(R, step);
@@ -388,4 +391,5 @@ function renderAssessmentTab(R) {   // the "Summary" tab: read-only; every decis
   MAS.APP.logPanel = ui.Panel();
   (MAS.PROG.log || []).forEach(function (l) { MAS.APP.logPanel.add(ui.Label(l[0] + '  ' + l[1] + ' - ' + l[2], {fontSize: '12px'})); });
   MAS.tabAdd(T, MAS.APP.logPanel);
+  MAS.allTabsExport(R);
 }

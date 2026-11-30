@@ -556,6 +556,7 @@ function renderClimateTab(R) {
   var Ho = [['year', 'number'], ['season', 'number'], ['oni', 'number'], ['phase', 'string']];
   MAS.dlLink(dl, 'ONI and ENSO phase per month (CSV)', MAS.rowsFC(Ho, MAS.ENSO.seq.filter(function (o) { return o.y >= CL.y0; }).map(function (o) {
     return [o.y, o.m + 1, o.v, o.ph === 1 ? 'El Niño' : o.ph === -1 ? 'La Niña' : 'Neutral']; })), 'csv', 'ONI_ENSO_monthly', MAS.colsOf(Ho));
+  MAS.tabExport(R, 'Climate');
 }
 // ensemble summary of the CMIP6 models for one extent (rows per model and the ensemble table); cached in CL.ens / CL.cmipRows
 function cmipEnsemble(CL, s) {

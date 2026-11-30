@@ -26,8 +26,8 @@ exports.define = function (ns) {
 
 exports.run = function () {
   MAS.APP_CITE = 'Barreira, L. (2026). mappingAS: preliminary IUCN Red List assessments in Google Earth Engine. Version ' +
-    MAS.APP_VERSION.replace(/^.* /, '') + '. https://github.com/lucasbarreirageo/mappingAS';
-  MAS.APP_CONTACT = 'https://github.com/lucasbarreirageo/mappingAS/issues';
+    MAS.APP_VERSION.replace(/^.* /, '') + '. https://github.com/lucasbarreirageo/mappingAS-GEE';
+  MAS.APP_CONTACT = 'https://github.com/lucasbarreirageo/mappingAS-GEE/issues';
   MAS.W = {p: {fontSize: '13px', color: '#333', whiteSpace: 'pre-wrap', margin: '2px 8px'},
     h: {fontSize: '16px', fontWeight: 'bold', color: '#1f5f3a', margin: '16px 8px 4px 8px'},
     card: {border: '1px solid #b7c9bd', padding: '6px', margin: '4px', width: '175px', backgroundColor: '#f6faf7'}};

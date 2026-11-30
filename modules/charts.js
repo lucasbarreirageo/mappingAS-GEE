@@ -209,6 +209,7 @@ function habitatChart(series, years, title) {
    // complete batch: tables of every tab are collected here instead of creating links
 function dlLink(panel, label, fc, format, name, cols) {
   if (MAS.COLLECT) { MAS.COLLECT.push({label: label, name: name, fc: fc, cols: cols, rows: MAS.RF_LAST && MAS.RF_LAST.fc === fc ? MAS.RF_LAST : null}); return; }
+  if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'dl', label: label, name: name, fc: fc, cols: cols, rows: MAS.RF_LAST && MAS.RF_LAST.fc === fc ? MAS.RF_LAST : null});   // tab export (exporter)
   var l = ui.Label('preparing link: ' + label, {fontSize: '13px'}); panel.add(l);
   fc.getDownloadURL(format, cols || null, name, function (url, err) {
     if (url) { l.setValue(label); l.setUrl(url); } else l.setValue(label + ' - error: ' + err);
@@ -300,6 +301,8 @@ function donutCard(R, scope, parsed, year) {
     if (url) { li.setValue('⬇ Donut image (PNG)'); li.setUrl(url); } else li.setValue('Image error: ' + err);
   });
   var H = [['Level 1', 'string'], ['Class', 'string'], ['Code', 'number'], ['Hectares', 'number'], ['Percent', 'number']];
+  if (MAS.CAPTURE) MAS.CAPTURE.push({k: 'chart', type: 'PieChart', opts: {title: 'Coverage by class - ' + scope + ' - ' + year, pieHole: 0.45, colors: d.outer.map(function (cc) { return MAS.legOf(cc).hex; })},
+    dt: MAS.dataTable([['Class', 'string'], ['Hectares', 'number']], d.outer.map(function (cc) { return [MAS.legOf(cc).name, MAS.round(d.bc[cc] * MAS.HA, 2)]; }))});
   var rows = d.outer.map(function (cc) { return [MAS.LEVEL1[MAS.level1Of(cc)].name, MAS.legOf(cc).name, cc > 100 ? cc - 100 : cc, MAS.round(d.bc[cc] * MAS.HA, 2), MAS.round(100 * d.bc[cc] / d.total, 4)]; });
   var ld = MAS.cardLabel('preparing data link...'); dl.add(ld);
   rowsFC(H, rows).getDownloadURL('csv', colsOf(H), pre + '_coverage', function (url, err) {

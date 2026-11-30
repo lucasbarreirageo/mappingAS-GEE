@@ -316,4 +316,5 @@ function renderRedListTab(R) {
     });
   }
   fill();
+  MAS.tabExport(R, 'Red List');
 }

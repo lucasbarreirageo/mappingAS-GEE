@@ -409,6 +409,7 @@ function renderHabitatTab(R) {
     });
   });
   MAS.dlLink(dl, 'Fragmentation in the AOO (CSV)', MAS.rowsFC(H2, r2), 'csv', MAS.safeName(R.cfg.species) + '_fragmentation', MAS.colsOf(H2));
+  MAS.tabExport(R, 'Habitat');
 }
 // ============================================================================
 // 17c. THREATS: fire and deforestation / secondary vegetation
@@ -642,6 +643,7 @@ function renderThreatsTab(R) {
       rows.push(['deforestation', s, Number(y), (MAS.DEF_CLASSES[k] || ['class ' + k])[0], MAS.round(o[k] * MAS.HA, 2)]); }); });
   });
   MAS.dlLink(dl, 'Fire and deforestation per year (CSV)', MAS.rowsFC(H, rows), 'csv', MAS.safeName(R.cfg.species) + '_threats', MAS.colsOf(H));
+  MAS.tabExport(R, 'Threats');
 }
 function threatLines(R) {
   var out = [];

@@ -618,6 +618,7 @@ function renderSdmTab(R) {
   MAS.tabAdd(T, out);
   if (R.SDM && R.SDM.done) renderSdmResults(R, out);
   else if (R.SDM && R.SDM.running) out.add(ui.Label('Running...', MAS.S.small));
+  MAS.tabExport(R, 'Bioclimate model');
 }
 function evalRows(S) {
   return S.techs.map(function (t) { var C = S.cv[t], r = function (v) { return MAS.round(v, 3); };
