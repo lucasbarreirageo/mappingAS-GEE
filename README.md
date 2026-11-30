@@ -2,7 +2,7 @@
 
 **Preliminary IUCN Red List assessments in Google Earth Engine**
 
-Version 2.1.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
+Version 2.2.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
 
 mappingAS GEE turns a table of occurrence records into a documented, preliminary IUCN Red List assessment. It
 computes the range parameters of Criterion B, measures habitat loss and fragmentation from annual land-cover
@@ -176,10 +176,10 @@ protection → decision → summary.
 | Evaluation | Spatial block k-fold cross-validation (5 folds, blocks balanced by presences; block size from the autocorrelation range of the predictors), or n−1 jackknife with < 25 presences | Roberts et al. 2017; Valavi et al. 2019; Pearson et al. 2007; Guidelines 12.1.12.3 |
 | Metrics | AUC, TSS at the training threshold, maximum TSS, continuous Boyce index; for the jackknife, omission rate and p-value | Allouche et al. 2006; Hirzel et al. 2006; Leroy et al. 2018; Pearson et al. 2007 |
 | Thresholds | Lowest presence threshold with < 25 records, otherwise maximum sensitivity + specificity | Pearson et al. 2007; Liu et al. 2013; Guidelines 12.1.12.4 |
-| Climate projections | ≥ 2 GCMs × 2 SSPs from NASA NEX-GDDP-CMIP6, each projected separately (no ensemble-mean climate), delta method on WorldClim 1961–1990 | Guidelines 12.1.12.2; Thrasher et al. 2022 |
-| Time points | Recent 1995–2014 and a future window centred on now + max(10 years, 3 generations) | Guidelines 12.1.12.2 |
+| Climate projections | ≥ 2 GCMs × 2 SSPs from NASA NEX-GDDP-CMIP6, each projected separately (no ensemble-mean climate). Delta method: monthly GCM means from every day of every year of each period, computed on the 0.25° GCM grid, change relative to the 1961–1990 run of the same GCM (temperature additive, precipitation ratio bounded 0.1–10), interpolated once (bilinear) to 1 km and added to WorldClim 1.4 | Guidelines 12.1.12.2; Thrasher et al. 2022 |
+| Time points | **Present**: 20-year window centred on the assessment year (e.g. 2016–2035); **future**: 20-year window centred on now + max(10 years, 3 generations), both from the same GCM and SSP. WorldClim 1.4 (1960–1990) is the training climate | Guidelines 12.1.12.2 ("a year as close to the assessment year as possible") |
 | Exclusions | Current land use (AOH classes); dispersal limited to dispersal distance × (years / age at first reproduction); no and full dispersal reported as sensitivity | Guidelines 12.1.12.4 |
-| Red List parameter | Relative change in summed suitability; median across technique × GCM × SSP as the best estimate, range as plausible values | Guidelines 4.5.2 and 12.1.12.4 |
+| Red List parameter | Relative change in summed suitability between present and future, **summing only cells at or above the threshold** and weighting by the suitable land-cover fraction; median across technique × GCM × SSP as the best estimate, range as plausible values | Guidelines 12.1.9, 4.5.2 and 12.1.12.4 |
 
 The Word *Supplementary Information for Bioclimate Models* follows the IUCN template and lists all settings,
 results and references.
@@ -355,6 +355,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.2.0** | Bioclimate model (Criterion A3): the reduction is measured from the present (window centred on the assessment year) to the future, as the Guidelines require (before: from 1995–2014); only suitability at or above the threshold is summed (Guidelines 12.1.9); GCM changes use every day of every year, computed on the GCM grid and interpolated once (before: two days per month in alternate years); the no-dispersal and limited-dispersal masks start from the cells suitable at present. |
 | **2.1.0** | Export card at the end of each tab (Word with texts, tables, charts and settings), Word of all tabs and a spatial data panel with every vector and raster layer (Summary tab). Files built in the browser (Word, HTML report, SIS tables, GeoJSON) now download in the Code Editor (own base64 encoder). Variable screening in steps (no browser freeze). |
 | **2.0.0** | Split into modules (`app.js` + `modules/`), same results as the single-file version. Bioclimate model: TSS, continuous Boyce index, jackknife for < 25 records, down-sampled Random Forest, 10,000 background points, maximum sensitivity + specificity threshold, block size from spatial autocorrelation, limited dispersal with no/full dispersal as sensitivity, variable screening (univariate AUC, correlation, VIF). |
 | 1.x | Single-file app: range parameters, land cover, habitat, threats, climate and climatic niche exposure, protected areas, Red List tab, IUCN documents, welcome screen, batch mode with tables, charts and rasters for all species. |
@@ -363,7 +364,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 ## 11. How to cite
 
-Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.1.0.
+Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.2.0.
 https://github.com/lucasbarreirageo/mappingAS-GEE
 
 Please also cite the R package mappingAS (https://github.com/lucasbarreirageo/mappingAS), the IUCN documents

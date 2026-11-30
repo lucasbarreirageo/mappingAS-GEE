@@ -36,7 +36,7 @@ exports.define = function (ns) {
 };
 
 exports.run = function () {
-  MAS.APP_VERSION = 'mappingAS GEE 2.1.0';
+  MAS.APP_VERSION = 'mappingAS GEE 2.2.0';
   MAS.GROUP_COLORS = {natural: '#1f8d49', anthropic: '#ffd966', water: '#2532e4', other: '#d4271e'};
 };
 

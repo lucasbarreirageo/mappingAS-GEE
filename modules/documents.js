@@ -231,9 +231,11 @@ function bioclimateDoc(R) {
     '. [Justify each variable in terms of the biology of the species.]' + (R.SDMscreen ? ' Variables screened before the run by univariate AUC and pairwise correlation at the background (|r| < 0.7, as "select07" in Dormann et al. 2013), with variance inflation factors.' : '') + (S.cor.length ? ' Correlated pairs (|r| ≥ 0.7): ' + S.cor.map(function (x) { return x[0] + '-' + x[1] + ' ' + x[2]; }).join('; ') + '.' : ' No pair with |r| ≥ 0.7.') + '</p>' +
     '<p>b. Climate scenarios: ' + S.ssps.map(function (s) { return s.toUpperCase(); }).join(' and ') + ' (intermediate and high emissions), projected separately.</p>' +
     '<p>c. Climate models: ' + S.gcms.join(', ') + ' from NASA NEX-GDDP-CMIP6 (bias-corrected, 0.25°), projected separately (no ensemble-mean climate).</p>' +
-    '<p>d. Time points: baseline WorldClim 1.4 (1960-1990); recent 1995-2014 and future ' + S.fut[0] + '-' + S.fut[1] + ' (centred on ' + S.target +
-      ' = now + max(10 years, 3 generations)) built with the delta method: monthly GCM changes relative to 1961-1990 (temperature additive, precipitation ratio bounded 0.1-10) ' +
-      'added to the WorldClim monthly climatology, then the bioclimatic variables computed from the 12 months in the same way for every time point.</p>' +
+    '<p>d. Time points (Guidelines 12.1.12.2): present ' + S.present[0] + '-' + S.present[1] + ' (window centred on the assessment year) and future ' + S.fut[0] + '-' + S.fut[1] +
+      ' (centred on ' + S.target + ' = now + max(10 years, 3 generations)), each from the same GCM and SSP; baseline WorldClim 1.4 (1960-1990) used for training. ' +
+      'Delta method: monthly GCM means from every day of every year of each period, computed on the 0.25° GCM grid; changes relative to the 1961-1990 run of the same GCM ' +
+      '(temperature additive, precipitation ratio bounded 0.1-10), interpolated (bilinear) to 1 km and added to the WorldClim monthly climatology; the bioclimatic ' +
+      'variables were then computed from the 12 months in the same way for every time point.</p>' +
     '<p>e. Non-climatic variables: none as predictors (no elevation, latitude or longitude). Land use was used as an exclusion: ' + (c.landMask ? 'suitability weighted by the fraction of the AOH land-cover classes in ' + R.year + ' (current land use kept in the future).' : 'not applied.') + '</p>';
   h += '<h2>4. Model Building and Evaluation</h2><p>a. Modeling approaches: ' + tech.join('; ') + '.</p>' +
     '<p>b. Model complexity: ' + S.vars.length + ' variables for ' + S.nP + ' presences' + (S.techs.indexOf('RF') >= 0 && S.vars.length > Math.floor(S.nP / 5) ? ' (more than one per five records for Random Forest: interpret with care)' : '') +
@@ -249,12 +251,13 @@ function bioclimateDoc(R) {
     '<p>e. Exclusions: ' + (c.landMask ? 'land use (AOH classes); ' : '') + (c.disp === 'NONE' ? 'no dispersal (future suitability counted only where suitable now)' :
       S.dm === 'L' ? 'dispersal limited to ' + S.dispKm + ' km from the currently suitable area (dispersal distance x years to the target / age at first reproduction; Guidelines 12.1.12.4)' : 'unlimited dispersal within the background extent') +
       (S.dispFallback ? ' - dispersal distance not available, no dispersal used as a precautionary assumption' : '') + '.</p>';
-  h += '<h2>5. Results</h2><p>a. Calculation of Red List parameters: relative change in summed suitability between 1995-2014 and ' + S.fut[0] + '-' + S.fut[1] +
-    ' within the exclusions, used as the projected population reduction for Criterion A3 (Guidelines 12.1.12.4).</p>';
+  h += '<h2>5. Results</h2><p>a. Calculation of Red List parameters: relative change in summed suitability between the present (' + S.present[0] + '-' + S.present[1] + ') and the future (' +
+    S.fut[0] + '-' + S.fut[1] + ') of each GCM and SSP, summing only cells at or above the threshold (Guidelines 12.1.9: areas unlikely to support a population excluded) and ' +
+    'weighting by the suitable land-cover fraction, within the dispersal exclusion; used as the projected population reduction for Criterion A3 (Guidelines 12.1.12.4).</p>';
   h += wtable(tb() + 'Model evaluation and thresholds.', MAS.EVAL_H, MAS.evalRows(S));
   h += wtable(tb() + 'Projected reduction by dispersal assumption (median and range across techniques, GCMs and scenarios).', ['Dispersal', 'Median %', 'Min %', 'Max %', 'Category'], MAS.dispRows(S));
-  h += wtable(tb() + 'Summed suitability and suitable area by technique and climate.', ['Technique', 'Climate', 'Summed suitability', 'Suitable km²', 'Change vs 1995-2014 %'],
-    S.rows.map(function (x) { return [x.t === 'MX' ? 'Maxent' : 'RF', x.p.label, MAS.fmt(x.sum, 1), MAS.fmt(x.area, 1), isFinite(x.redFromRecent) ? MAS.fmt(-x.redFromRecent, 1) : '']; }));
+  h += wtable(tb() + 'Summed suitability (at or above the threshold) and suitable area by technique and climate.', ['Technique', 'Climate', 'Summed suitability', 'Suitable km²', 'Change vs present %'],
+    S.rows.map(function (x) { return [x.t === 'MX' ? 'Maxent' : 'RF', x.label, MAS.fmt(x.sum, 1), MAS.fmt(x.area, 1), isFinite(x.redFromPresent) ? MAS.fmt(-x.redFromPresent, 1) : '']; }));
   h += '<p>b. Model results: projected reduction median ' + MAS.fmt(S.redBest, 1) + '% (range ' + MAS.fmt(S.redLo, 1) + ' to ' + MAS.fmt(S.redHi, 1) + '%), Criterion A3c ' + MAS.catOfRed('A3', S.redBest) + '.</p>';
   h += '<h2>6. References</h2>' + MAS.SDM_REFS.map(function (x) { return '<p>' + MAS.esc(x) + '</p>'; }).join('') + '<p>Breiman, L. 2001. Random forests. Machine Learning 45: 5-32.</p><p>Hijmans, R.J. et al. 2005. Very high resolution interpolated climate surfaces for global land areas. International Journal of Climatology 25: 1965-1978.</p>' +
     '<p>Phillips, S.J., Anderson, R.P. & Schapire, R.E. 2006. Maximum entropy modeling of species geographic distributions. Ecological Modelling 190: 231-259.</p>' +

@@ -1,5 +1,5 @@
 /******************************************************************************
- * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.1.0 (main script)
+ * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.2.0 (main script)
  * EOO / AOO, locations, land-use/land-cover (MapBiomas or Sentinel-2/Esri),
  * time series, protected areas (WDPA) and IUCN Criterion B assessment, for
  * species occurring in one or several countries.
@@ -110,6 +110,8 @@
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.2.0  bioclimate model: reduction from the present (assessment year) to the future, sum above the
+ *          threshold only, GCM changes from every day on the GCM grid.
  *   2.1.0  export card at the end of each tab (Word with texts, tables, charts and settings), Word of all
  *          tabs and a spatial data panel (Summary tab); browser-made files download in the Code Editor.
  *   2.0.0  split into modules (no change in the results); bioclimate model with TSS, Boyce index,

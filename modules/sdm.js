@@ -5,7 +5,7 @@
  * run() executes its statements (interface widgets, tables, state) after every module has been defined, in the
  * original order of the app. Functions of other modules and shared state are reached as MAS.name.
  * Uses: rangecalc, iucn_calc, climate, utils, iucn_coding, habitat, batch, run, redlist, layout, records, documents
- * Shared state created here: WC_MONTHLY, BIO_NAMES, BIO_KEYS, SDM_BASE, SDM_RECENT, DISP_NAMES, EVAL_H
+ * Shared state created here: WC_MONTHLY, BIO_NAMES, BIO_KEYS, SDM_BASE, DISP_NAMES, EVAL_H
  ****/
 
 // ============================================================================
@@ -16,7 +16,9 @@
 //     one by one (no ensemble mean), two techniques (Maxent, Random Forest), spatially blocked
 //     k-fold cross-validation or an n-1 jackknife for < 25 records (AUC, TSS, continuous Boyce index),
 //     thresholds (lowest presence / max sensitivity + specificity), land-use exclusion, dispersal
-//     scenarios, and the relative change in summed suitability as a proxy for the future reduction (A3).
+//     scenarios, and the relative change in summed suitability above the threshold between the present
+//     (window centred on the assessment year) and the future (centred on now + max(10 y, 3 generations)),
+//     as a proxy for the future reduction (A3; Guidelines 12.1.9 and 12.1.12.4).
 //     The literature behind each default is listed in SDM_REFS and in the Word supplementary information.
 // ============================================================================
 
@@ -82,7 +84,6 @@ exports.run = function () {
     bio17: 'Precipitation of the driest quarter', bio18: 'Precipitation of the warmest quarter', bio19: 'Precipitation of the coldest quarter'};
   MAS.BIO_KEYS = Object.keys(MAS.BIO_NAMES);
   MAS.SDM_BASE = [1961, 1990];
-  MAS.SDM_RECENT = [1995, 2014];
   MAS.DISP_NAMES = {N: 'no dispersal', L: 'limited dispersal', F: 'full dispersal'};
   MAS.EVAL_H = ['Technique', 'Evaluation', 'AUC', 'AUC sd', 'TSS', 'TSS sd', 'max TSS', 'Boyce', 'Folds / models', 'Omission', 'p (Pearson)', 'Threshold', 'Value'];
 };
@@ -94,6 +95,8 @@ function sdmDefaults(R) {
     gcms: {'ACCESS-CM2': true, 'MPI-ESM1-2-HR': true}, ssp245: true, ssp585: true, target: NaN, disp: 'LIMITED', dispEv: NaN, afr: NaN, landMask: true};
 }
 function SC(R) { if (!R.SDMcfg) R.SDMcfg = sdmDefaults(R); return R.SDMcfg; }
+// present: 20-year window centred on the assessment year (Guidelines 12.1.12.2: "a year as close to the assessment year as possible")
+function sdmPresent() { return [Math.max(2015, MAS.THIS_YEAR - 10), MAS.THIS_YEAR + 9]; }
 function sdmTarget(R) { var c = SC(R); return isFinite(c.target) ? c.target : Math.min(2090, MAS.THIS_YEAR + MAS.windowYears(R)); }
 // ---- bioclimatic variables from 12 monthly images (tmax, tmin in °C, prec in mm), WorldClim definitions
 function bioFromMonthly(tmx, tmn, pr) {
@@ -123,25 +126,25 @@ function bioBaseline() {
   for (var m = 1; m <= 12; m++) { var w = wcMonth(m); tx.push(w.select('tmax').multiply(0.1)); tn.push(w.select('tmin').multiply(0.1)); pr.push(w.select('prec').toFloat()); }
   return {tx: tx, tn: tn, pr: pr, bio: bioFromMonthly(tx, tn, pr)};
 }
-// GDDP monthly means (subsample: days 1 and 15, every other year), one model and scenario
+// GDDP monthly means from every day of every year of the period, computed on the native 0.25-degree grid of the
+// GCM (a few hundred pixels around the species): light on Earth Engine and free of the sampling noise of using few days
 function gddpMonthly(model, scenario, y0, y1) {
-  var days = ee.Filter.or(ee.Filter.calendarRange(1, 1, 'day_of_month'), ee.Filter.calendarRange(15, 15, 'day_of_month'));
-  var yrs = []; for (var y = y0; y <= y1; y += 2) yrs.push(y);
-  var c = ee.ImageCollection(MAS.CMIP_ID).filter(ee.Filter.eq('model', model)).filter(ee.Filter.eq('scenario', scenario))
-    .filter(ee.Filter.inList('year', yrs)).filter(days).select(['tasmax', 'tasmin', 'pr'])
-    .map(function (i) { return i.resample('bilinear'); });   // smooth the 0.25° grid before averaging
+  var col = ee.ImageCollection(MAS.CMIP_ID), proj = ee.Image(col.first()).projection();
+  var c = col.filter(ee.Filter.eq('model', model)).filter(ee.Filter.eq('scenario', scenario))
+    .filter(ee.Filter.rangeContains('year', y0, y1)).select(['tasmax', 'tasmin', 'pr']);
   var out = [];
-  for (var m = 1; m <= 12; m++) out.push(c.filter(ee.Filter.eq('month', m)).mean());
+  for (var m = 1; m <= 12; m++) out.push(c.filter(ee.Filter.eq('month', m)).mean().reproject(proj));
   return out;
 }
-// delta method: WorldClim + (GCM period - GCM 1961-1990); precipitation multiplied by the ratio (bounded 0.1-10)
-function bioProjected(B, model, scenario, y0, y1) {
-  var h = gddpMonthly(model, 'historical', MAS.SDM_BASE[0], MAS.SDM_BASE[1]), f = gddpMonthly(model, scenario, y0, y1);
-  var tx = [], tn = [], pr = [];
+// delta method: WorldClim + (GCM period - GCM 1961-1990), computed on the GCM grid and interpolated (bilinear) once to
+// the 1 km grid; precipitation multiplied by the ratio (bounded 0.1-10). h: the 1961-1990 months of the same GCM.
+function bioProjected(B, model, scenario, y0, y1, h) {
+  h = h || gddpMonthly(model, 'historical', MAS.SDM_BASE[0], MAS.SDM_BASE[1]);
+  var f = gddpMonthly(model, scenario, y0, y1), tx = [], tn = [], pr = [];
   for (var m = 0; m < 12; m++) {
-    tx.push(B.tx[m].add(f[m].select('tasmax').subtract(h[m].select('tasmax'))));
-    tn.push(B.tn[m].add(f[m].select('tasmin').subtract(h[m].select('tasmin'))));
-    pr.push(B.pr[m].multiply(f[m].select('pr').divide(h[m].select('pr').max(1e-7)).clamp(0.1, 10)));
+    tx.push(B.tx[m].add(f[m].select('tasmax').subtract(h[m].select('tasmax')).resample('bilinear')));
+    tn.push(B.tn[m].add(f[m].select('tasmin').subtract(h[m].select('tasmin')).resample('bilinear')));
+    pr.push(B.pr[m].multiply(f[m].select('pr').divide(h[m].select('pr').max(1e-7)).clamp(0.1, 10).resample('bilinear')));
   }
   return bioFromMonthly(tx, tn, pr);
 }
@@ -362,37 +365,53 @@ function sdmProject(R, S, B, buf, ecoMask, msg, out) {
     land = s.setDefaultProjection(ee.Projection('EPSG:4326').atScale(30)).reduceResolution({reducer: ee.Reducer.mean(), maxPixels: 4096, bestEffort: true})
       .reproject(ee.Projection('EPSG:4326').atScale(scale)).unmask(0);
   }
-  var px = ee.Image.pixelArea().divide(1e6);
+  var px = ee.Image.pixelArea().divide(1e6), pres = sdmPresent();
+  S.present = pres;
+  // one request for the baseline, one per GCM x SSP with the present and the future climate (both from the same GCM run)
   var projs = [{key: 'base', label: 'Baseline (WorldClim 1960-1990)'}];
-  S.gcms.forEach(function (g) {
-    projs.push({key: g + '|recent', gcm: g, ssp: 'historical', y: MAS.SDM_RECENT, label: g + ' 1995-2014'});
-    S.ssps.forEach(function (p) { projs.push({key: g + '|' + p, gcm: g, ssp: p, y: S.fut, label: g + ' ' + p.toUpperCase() + ' ' + S.fut[0] + '-' + S.fut[1]}); });
-  });
+  S.gcms.forEach(function (g) { S.ssps.forEach(function (p) { projs.push({key: g + '|' + p, gcm: g, ssp: p}); }); });
   S.projs = projs; S.maps = {};
   S.techs.forEach(function (t) {
     var thr = isFinite(S.thr[t].value) ? S.thr[t].value : 0.5;
     S.maps[t] = {ms: S.models[t], thr: thr, cur: sdmImg(S.models[t], B.bio.select(vars)).updateMask(ecoMask)};
   });
+  // suitability above the threshold (Guidelines 12.1.9: cells unlikely to hold a population are excluded before summing),
+  // weighted by the suitable land-cover fraction of each cell
+  var kept = function (su, thr) { return su.multiply(su.gte(thr)).multiply(land); };
   var jobs = projs.map(function (p) {
     return {key: p.key, make: function (ts) {
-      var img = p.key === 'base' ? B.bio.select(vars) : bioProjected(B, p.gcm, p.ssp, p.y[0], p.y[1]).select(vars), bands = [];
-      S.techs.forEach(function (t) {
-        var m = S.maps[t], su = sdmImg(m.ms, img).updateMask(ecoMask).multiply(land), now = m.cur.gte(m.thr).unmask(0), keep = {F: ee.Image(1)};
-        keep.N = p.key === 'base' ? keep.F : now;
-        if (isFinite(S.dispKm)) keep.L = p.key === 'base' ? keep.F : now.focal_max({radius: S.dispKm * 1000, units: 'meters'});
-        dms.forEach(function (d) { bands.push(su.multiply(keep[d]).rename(t + '_s' + d)); });
-        bands.push(su.gte(m.thr).multiply(keep[S.dm]).multiply(px).rename(t + '_area'));
-      });
+      var bands = [];
+      if (p.key === 'base') {
+        var img0 = B.bio.select(vars);
+        S.techs.forEach(function (t) { var m = S.maps[t], su0 = sdmImg(m.ms, img0).updateMask(ecoMask);
+          bands.push(kept(su0, m.thr).rename(t + '_b_s'), su0.gte(m.thr).multiply(land).multiply(px).rename(t + '_b_area')); });
+      } else {
+        var h = gddpMonthly(p.gcm, 'historical', MAS.SDM_BASE[0], MAS.SDM_BASE[1]);
+        var imgP = bioProjected(B, p.gcm, p.ssp, pres[0], pres[1], h).select(vars), imgF = bioProjected(B, p.gcm, p.ssp, S.fut[0], S.fut[1], h).select(vars);
+        S.techs.forEach(function (t) {
+          var m = S.maps[t], suP = sdmImg(m.ms, imgP).updateMask(ecoMask), suF = sdmImg(m.ms, imgF).updateMask(ecoMask);
+          var now = suP.gte(m.thr).unmask(0), keep = {F: ee.Image(1), N: now};   // dispersal limits start from the cells suitable at present
+          if (isFinite(S.dispKm)) keep.L = now.focal_max({radius: S.dispKm * 1000, units: 'meters'});
+          bands.push(kept(suP, m.thr).rename(t + '_p_s'), suP.gte(m.thr).multiply(land).multiply(px).rename(t + '_p_area'));
+          dms.forEach(function (d) { bands.push(kept(suF, m.thr).multiply(keep[d]).rename(t + '_f_s' + d)); });
+          bands.push(suF.gte(m.thr).multiply(land).multiply(keep[S.dm]).multiply(px).rename(t + '_f_area'));
+        });
+      }
       return ee.Dictionary({iucnKind: 'sdmproj', v: ee.Image.cat(bands).reduceRegion({reducer: ee.Reducer.sum(), geometry: buf, scale: scale, maxPixels: 1e13, tileScale: ts})});
     }};
   });
   var rows = {}, k = 0;
   MAS.runJobs(R, jobs, function (job, res) {
     k++;
-    var p = projs.filter(function (q) { return q.key === job.key; })[0];
-    S.techs.forEach(function (t) { var s = {}; dms.forEach(function (d) { s[d] = res && res.v ? res.v[t + '_s' + d] : NaN; });
-      rows[t + '|' + p.key] = {t: t, p: p, s: s, sum: s[S.dm], area: res && res.v ? res.v[t + '_area'] : NaN}; });
-    if (R.SDM === S) msg('Projections: ' + k + ' of ' + projs.length + ' climates (' + p.label + ')...');
+    var p = projs.filter(function (q) { return q.key === job.key; })[0], v = res && res.v ? res.v : {};
+    S.techs.forEach(function (t) {
+      if (p.key === 'base') { rows[t + '|base'] = {t: t, p: p, label: p.label, sum: v[t + '_b_s'], area: v[t + '_b_area']}; return; }
+      var sP = v[t + '_p_s'], s = {};
+      dms.forEach(function (d) { s[d] = v[t + '_f_s' + d]; });
+      rows[t + '|' + p.key + '|present'] = {t: t, p: p, label: p.gcm + ' ' + p.ssp.toUpperCase() + ' ' + pres[0] + '-' + pres[1] + ' (present)', sum: sP, area: v[t + '_p_area']};
+      rows[t + '|' + p.key + '|future'] = {t: t, p: p, label: p.gcm + ' ' + p.ssp.toUpperCase() + ' ' + S.fut[0] + '-' + S.fut[1], sum: s[S.dm], s: s, sP: sP, area: v[t + '_f_area'], fut: true};
+    });
+    if (R.SDM === S) msg('Projections: ' + k + ' of ' + projs.length + ' (' + (p.label || p.gcm + ' ' + p.ssp.toUpperCase()) + ')...');
   }, function (failed) {
     if (MAS.stale(R) || R.SDM !== S) return;
     S.running = false;
@@ -401,12 +420,12 @@ function sdmProject(R, S, B, buf, ecoMask, msg, out) {
     S.rows = Object.keys(rows).map(function (id) { return rows[id]; });
     var by = {}; dms.forEach(function (d) { by[d] = []; });
     S.rows.forEach(function (r) {
-      var base = rows[r.t + '|base'], rec = r.p.gcm ? rows[r.t + '|' + r.p.gcm + '|recent'] : null;
+      var base = rows[r.t + '|base'];
       r.redSum = base && base.sum > 0 && r.p.key !== 'base' ? 100 * (1 - r.sum / base.sum) : NaN;
       r.areaChange = base && base.area > 0 && r.p.key !== 'base' ? 100 * (r.area / base.area - 1) : NaN;
-      if (r.p.ssp && r.p.ssp !== 'historical') {
-        r.redFromRecent = rec && rec.sum > 0 ? 100 * (1 - r.sum / rec.sum) : NaN;
-        dms.forEach(function (d) { var v = rec && rec.s[d] > 0 ? 100 * (1 - r.s[d] / rec.s[d]) : base && base.s[d] > 0 ? 100 * (1 - r.s[d] / base.s[d]) : NaN; if (isFinite(v)) by[d].push(v); });
+      if (r.fut) {
+        r.redFromPresent = r.sP > 0 ? 100 * (1 - r.sum / r.sP) : NaN;
+        dms.forEach(function (d) { var v = r.sP > 0 ? 100 * (1 - r.s[d] / r.sP) : NaN; if (isFinite(v)) by[d].push(v); });
       }
     });
     S.redsBy = by; S.reds = by[S.dm];
@@ -558,7 +577,9 @@ function renderSdmTab(R) {
     '≥ 2 modelling techniques, spatially blocked k-fold cross-validation or an n-1 jackknife for very few records (AUC, TSS, Boyce index), thresholds ' +
     '(lowest presence threshold for few records, else balancing sensitivity and specificity), land-use and dispersal exclusions, and the relative change in ' +
     'summed suitability for Criterion A3 (12.1.12.4). The settings below are defaults from the literature cited in the Word supplementary information. Current and future variables are computed the ' +
-    'same way from monthly climatologies (WorldClim 1.4 + GCM changes from NASA NEX-GDDP-CMIP6, delta method). Runs only when you press the button.');
+    'same way from monthly climatologies (WorldClim 1.4 + GCM changes from NASA NEX-GDDP-CMIP6, delta method, every day of every year, on the GCM grid). ' +
+    'The reduction compares the present (window centred on the assessment year) with the future window of each GCM and SSP, summing only the suitability above ' +
+    'the threshold. Runs only when you press the button.');
   var nRec = thinPoints(MAS.uniqueCoords(R.recs), c.thinKm).length, nVar = MAS.BIO_KEYS.filter(function (k) { return c.vars[k]; }).length;
   var varPanel = ui.Panel(null, ui.Panel.Layout.flow('horizontal', true));
   var varNote = ui.Label('', {fontSize: '12px', color: '#6a3d00', whiteSpace: 'pre-wrap'});
@@ -645,12 +666,13 @@ function renderSdmResults(R, out) {
     ' - consider dropping one of each pair.', {fontSize: '12px', color: '#b30000', whiteSpace: 'pre-wrap'}));
   if (S.rfImp) out.add(ui.Label('Random Forest variable importance (mean of ' + S.M + ' forests): ' + Object.keys(S.rfImp).sort(function (a, b) { return S.rfImp[b] - S.rfImp[a]; })
     .map(function (k) { return k + ' ' + MAS.fmt(S.rfImp[k], 1); }).join(', '), {fontSize: '12px'}));
-  out.add(MAS.tableChart([['Technique', 'string'], ['Climate', 'string'], ['Summed suitability', 'number'], ['Suitable km²', 'number'],
-    ['Change in summed suitability % (vs baseline)', 'number'], ['Change vs 1995-2014 %', 'number'], ['Suitable area change %', 'number']],
-    S.rows.map(function (r) { return [r.t === 'MX' ? 'Maxent' : 'RF', r.p.label, MAS.round(r.sum, 1), MAS.round(r.area, 1), isFinite(r.redSum) ? MAS.round(-r.redSum, 1) : null,
-      isFinite(r.redFromRecent) ? MAS.round(-r.redFromRecent, 1) : null, isFinite(r.areaChange) ? MAS.round(r.areaChange, 1) : null]; })));
+  out.add(MAS.tableChart([['Technique', 'string'], ['Climate', 'string'], ['Summed suitability (≥ threshold)', 'number'], ['Suitable km² (land-use weighted)', 'number'],
+    ['Change vs baseline %', 'number'], ['Change vs present %', 'number'], ['Suitable area change vs baseline %', 'number']],
+    S.rows.map(function (r) { return [r.t === 'MX' ? 'Maxent' : 'RF', r.label, MAS.round(r.sum, 1), MAS.round(r.area, 1), isFinite(r.redSum) ? MAS.round(-r.redSum, 1) : null,
+      isFinite(r.redFromPresent) ? MAS.round(-r.redFromPresent, 1) : null, isFinite(r.areaChange) ? MAS.round(r.areaChange, 1) : null]; })));
   var cat = MAS.catOfRed('A3', S.redBest), lo = MAS.catOfRed('A3', S.redLo), hi = MAS.catOfRed('A3', S.redHi);
-  out.add(ui.Label('Projected reduction (relative change in summed suitability, ' + S.fut[0] + '-' + S.fut[1] + ' vs 1995-2014, ' + S.reds.length +
+  out.add(ui.Label('Projected reduction (relative change in summed suitability above the threshold, ' + S.fut[0] + '-' + S.fut[1] + ' vs ' + S.present[0] + '-' + S.present[1] +
+    ' (present), same GCM and SSP; ' + S.reds.length +
     ' technique x GCM x SSP combinations): median ' + MAS.fmt(S.redBest, 1) + '% (range ' + MAS.fmt(S.redLo, 1) + ' to ' + MAS.fmt(S.redHi, 1) + '%) -> A3c ' + cat +
     (lo !== hi ? ' (plausible ' + lo + ' to ' + hi + ')' : '') + ', ' + MAS.DISP_NAMES[S.dm] + (S.dm === 'L' ? ' (' + S.dispKm + ' km)' : '') + '. Median as best estimate (Guidelines 4.5.2). Used in the Red List tab when the sub-criterion is A3.',
     {fontSize: '13px', fontWeight: 'bold', color: '#7a1f00', whiteSpace: 'pre-wrap'}));
