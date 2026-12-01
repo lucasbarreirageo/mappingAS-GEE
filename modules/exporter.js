@@ -39,6 +39,7 @@ exports.run = function () {
 
 var EXPORT_MAX_B64 = 1900000;   // longest data link (characters) that browsers open reliably
 var SERVER_ROWS = 5000;          // rows fetched from each server-side table
+var SERVER_WAIT_S = 90;          // seconds to wait for each server-side table before writing the file without it
 var DOC_ROWS = 300;              // rows of each table written in Word (complete tables: CSV links of the tab)
 
 // ---- small helpers
@@ -443,9 +444,13 @@ function fetchServer(D, msg, done) {
   var i = 0;
   (function next() {
     if (i >= D.server.length) { done(); return; }
-    var s = D.server[i++];
+    var s = D.server[i++], over = false;
     msg('Reading table ' + i + ' of ' + D.server.length + ' from the servers: ' + s.name + '...');
+    // a table that does not answer in SERVER_WAIT_S is left out (its CSV link stays in the tab), so the file is still written
+    var t = ui.util.setTimeout(function () { if (over) return; over = true; s.err = 'no answer in ' + SERVER_WAIT_S + ' s; use its CSV link'; next(); }, SERVER_WAIT_S * 1000);
     MAS.fcToDicts(s.fc.limit(SERVER_ROWS)).evaluate(function (list, err) {
+      if (over) return;
+      over = true; ui.util.clearTimeout(t);
       if (err || !list) { s.err = String(err); next(); return; }
       s.header = s.cols || (list[0] ? Object.keys(list[0]).filter(function (k) { return k.indexOf('system:') !== 0; }) : []);
       s.rows = list.map(function (d) { return s.header.map(function (c) { return d[c]; }); });
@@ -468,9 +473,11 @@ function binLink(out, name, bin, mime, note) {
 // Word document of one or several tabs; messages go to the export card of outTab (drawn again during the capture)
 function exportTabs(R, tabs, outTab) {
   var D = {blocks: [], server: [], multi: tabs.length > 1};
-  var lab = ui.Label('', {fontSize: '12px', whiteSpace: 'pre-wrap'});
+  var lab = null;
   var box = function () { return MAS.EXPORT_OUT[outTab]; };
-  var msg = function (t) { var o = box(); if (o) { o.clear(); o.add(lab); } lab.setValue(t); };
+  // a new label for every message: the export card is drawn again when its tab is captured or refreshed, and a
+  // widget cannot be moved from the old card to the new one ("Widgets can only be added to one panel at a time")
+  var msg = function (t) { lab = ui.Label(t, {fontSize: '12px', whiteSpace: 'pre-wrap'}); var o = box(); if (o) { o.clear(); o.add(lab); } };
   var name = MAS.safeName(R.cfg.species) + '_' + (D.multi ? 'all_tabs' : MAS.safeName(tabs[0]).toLowerCase()) + '.docx', ti = 0;
   (function capture() {   // one tab per browser turn
     if (MAS.stale(R)) return;
@@ -499,7 +506,7 @@ function exportTabs(R, tabs, outTab) {
           var o = box(); if (!o) return;
           o.clear();
           binLink(o, name, zip, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Charts are SVG images (Word 2016/365 or later, LibreOffice).');
-        }, function (i, n) { lab.setValue('Packing the file: ' + i + ' of ' + n + ' parts...'); });
+        }, function (i, n) { if (lab) lab.setValue('Packing the file: ' + i + ' of ' + n + ' parts...'); });
       });
     });
   })();

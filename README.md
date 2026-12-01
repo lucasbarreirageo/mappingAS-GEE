@@ -355,6 +355,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.2.1** | Word export fixed for the Time series and Summary tabs (error "Widgets can only be added to one panel at a time" when the tab was drawn again during the export). The tables of annual land cover and of transitions by country and protection are built in the browser from the results already loaded, so their CSV links and the Word export no longer wait for a new server computation; a server table that does not answer in 90 s is left out of the Word file and keeps its CSV link in the tab. |
 | **2.2.0** | Bioclimate model (Criterion A3): the reduction is measured from the present (window centred on the assessment year) to the future, as the Guidelines require (before: from 1995–2014); only suitability at or above the threshold is summed (Guidelines 12.1.9); GCM changes use every day of every year, computed on the GCM grid and interpolated once (before: two days per month in alternate years); the no-dispersal and limited-dispersal masks start from the cells suitable at present. |
 | **2.1.0** | Export card at the end of each tab (Word with texts, tables, charts and settings), Word of all tabs and a spatial data panel with every vector and raster layer (Summary tab). Files built in the browser (Word, HTML report, SIS tables, GeoJSON) now download in the Code Editor (own base64 encoder). Variable screening in steps (no browser freeze). |
 | **2.0.0** | Split into modules (`app.js` + `modules/`), same results as the single-file version. Bioclimate model: TSS, continuous Boyce index, jackknife for < 25 records, down-sampled Random Forest, 10,000 background points, maximum sensitivity + specificity threshold, block size from spatial autocorrelation, limited dispersal with no/full dispersal as sensitivity, variable screening (univariate AUC, correlation, VIF). |
@@ -364,7 +365,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 ## 11. How to cite
 
-Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.2.0.
+Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.2.1.
 https://github.com/lucasbarreirageo/mappingAS-GEE
 
 Please also cite the R package mappingAS (https://github.com/lucasbarreirageo/mappingAS), the IUCN documents

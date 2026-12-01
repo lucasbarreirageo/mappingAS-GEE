@@ -21,6 +21,8 @@ exports.define = function (ns) {
   MAS.statsRows = statsRows;
   MAS.lulcTable = lulcTable;
   MAS.transTableFC = transTableFC;
+  MAS.lulcRowsClient = lulcRowsClient;
+  MAS.transRowsClient = transRowsClient;
   MAS.locCellsFC = locCellsFC;
   MAS.clippedLulc = clippedLulc;
   MAS.bboxOf = bboxOf;
@@ -195,6 +197,55 @@ function transTableFC(R, eooScale) {
     if (R.eooGeom) parts.push(statsRows(D, MAS.areaStats(MAS.transImage(R, p[0], p[1]), R.zoneEOO, R.eooGeom, eooScale, 8), MAS.merge(b, {scope: 'EOO', scale_m: eooScale}), true));
   });
   return ee.FeatureCollection(ee.List(parts)).flatten();
+}
+// ---- the same long tables built in the browser from the results already loaded (no new server request):
+//      rows by country and protection, then TOTAL rows by protection and for the whole scope, as statsRows
+function longRows(R, parsed, base, isTrans) {
+  var acc = {}, keys = [];
+  function add(k, v) { if (!(k in acc)) { acc[k] = 0; keys.push(k); } acc[k] += v; }
+  for (var z in parsed) {
+    if (!parsed.hasOwnProperty(z)) continue;
+    var zz = Number(z) % MAS.ZONE_ELEV, c = Math.floor(zz / 10), p = zz % 10;
+    for (var code in parsed[z]) if (parsed[z].hasOwnProperty(code)) {
+      var v = parsed[z][code];
+      add(c + '|' + p + '|' + code, v); add('T|' + p + '|' + code, v); add('T|A|' + code, v);
+    }
+  }
+  function props(code) {
+    var o = {};
+    [[isTrans ? Math.floor(code / MAS.TCODE) : code, isTrans ? 'from_' : ''], [isTrans ? code % MAS.TCODE : null, 'to_']].forEach(function (q) {
+      if (q[0] === null) return;
+      var L = MAS.legOf(q[0]); o[q[1] + 'code'] = q[0]; o[q[1] + 'class'] = L.name; o[q[1] + 'group'] = L.group;
+    });
+    return o;
+  }
+  return keys.map(function (k) {
+    var a = k.split('|'), km2 = Math.round(acc[k] * 1e6) / 1e6;
+    return MAS.merge(MAS.merge(base, props(Number(a[2]))), {
+      country: a[0] === 'T' ? 'TOTAL' : (R.cname[a[0]] || 'Other'),
+      protection: a[1] === 'A' ? 'all' : (MAS.PA_LABEL[a[1]] || ''), area_km2: km2, area_ha: Math.round(km2 * 1e4) / 100});
+  });
+}
+function asTable(cols, objs) {
+  return {H: cols.map(function (c) { return [c, /code|year|area|scale/.test(c) ? 'number' : 'string']; }),
+          rows: objs.map(function (o) { return cols.map(function (c) { return o[c] === undefined ? null : o[c]; }); })};
+}
+function lulcRowsClient(R, years) {
+  var out = [];
+  (years || R.years).forEach(function (y) {
+    if (R.A.series[y]) out = out.concat(longRows(R, R.A.series[y], {scope: 'AOO', year: y, scale_m: R.scaleAoo}, false));
+    if (R.hasB && R.B.series[y]) out = out.concat(longRows(R, R.B.series[y], {scope: 'EOO', year: y, scale_m: R.scaleC}, false));
+  });
+  return asTable(MAS.LULC_COLS, out);
+}
+function transRowsClient(R) {
+  var out = [];
+  R.periods.forEach(function (p, k) {
+    var b = {year_start: p[0], year_end: p[1]};
+    if (R.A.trans[k]) out = out.concat(longRows(R, R.A.trans[k], MAS.merge(b, {scope: 'AOO', scale_m: R.scaleAoo}), true));
+    if (R.hasB && R.B.trans[k]) out = out.concat(longRows(R, R.B.trans[k], MAS.merge(b, {scope: 'EOO', scale_m: R.scaleC}), true));
+  });
+  return asTable(MAS.TRANS_COLS, out);
 }
 function locCellsFC(R) {
   return ee.FeatureCollection((R.loc.cells || []).map(function (c, i) {

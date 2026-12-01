@@ -1,5 +1,5 @@
 /******************************************************************************
- * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.2.0 (main script)
+ * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.2.1 (main script)
  * EOO / AOO, locations, land-use/land-cover (MapBiomas or Sentinel-2/Esri),
  * time series, protected areas (WDPA) and IUCN Criterion B assessment, for
  * species occurring in one or several countries.
@@ -110,6 +110,9 @@
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.2.1  Word export of the Time series and Summary tabs fixed ("Widgets can only be added to one panel
+ *          at a time"); the long land-cover and transition tables are built in the browser, without a new
+ *          server request; a server table that does not answer in 90 s is left out of the Word file.
  *   2.2.0  bioclimate model: reduction from the present (assessment year) to the future, sum above the
  *          threshold only, GCM changes from every day on the GCM grid.
  *   2.1.0  export card at the end of each tab (Word with texts, tables, charts and settings), Word of all
