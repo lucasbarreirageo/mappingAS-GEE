@@ -45,6 +45,10 @@ exports.define = function (ns) {
   MAS.critD = critD;
   MAS.critE = critE;
   MAS.anyThreatEvidence = anyThreatEvidence;
+  MAS.declineEvidence = declineEvidence;
+  MAS.declineBasisText = declineBasisText;
+  MAS.threatLocations = threatLocations;
+  MAS.locRange = locRange;
   MAS.rlCategories = rlCategories;
   MAS.overallCategory = overallCategory;
   MAS.decimals = decimals;
@@ -58,6 +62,7 @@ exports.define = function (ns) {
 
 exports.run = function () {
   MAS.THIS_YEAR = new Date().getFullYear();
+  MAS.MIN_EVID_KM2 = 0.01;   // 1 ha: smallest change read as evidence (decline, threats), below it the land-cover maps are noise
   MAS.CAT_RANK = {CR: 5, EN: 4, VU: 3, NT: 2, LC: 1, DD: 0, NA: 0};
   var RANK_CAT = ['NA', 'LC', 'NT', 'VU', 'EN', 'CR'];
   // ---- generation length (Guidelines 4.4)
@@ -79,7 +84,7 @@ function rlDefaults(R) {
     nBest: NaN, nMin: NaN, nMax: NaN, c1g1: NaN, c1g2: NaN, c1g3: NaN, c2decline: false, c2ai: NaN, c2aii: NaN, c2b: false,
     d2threat: false, pE3: NaN, pE5: NaN, pE100: NaN,
     bDec: {i: false, ii: false, iii: !!(R.assess ? R.assess.decline : R.declineInferred), iv: false, v: false}, bFl: {i: false, ii: false, iii: false, iv: false},
-    bCertain: false, popTrend: 'AUTO', useTrade: MAS.USE_TRADE[0], since: MAS.THIS_YEAR - 30, sdmA3: true,
+    bCertain: false, bPlaus: true, popTrend: 'AUTO', useTrade: MAS.USE_TRADE[0], since: MAS.THIS_YEAR - 30, sdmA3: true,
     assessors: '', reviewers: '', contributors: '', compiler: '', citation: '', commonName: '', sel: {}};
 }
 function RL(R) { if (!R.RL) R.RL = rlDefaults(R); return R.RL; }
@@ -226,11 +231,11 @@ function aooUpper(R) {
   var e = R.cat ? R.cat.eooAdj : R.eooKm2;
   return isFinite(e) && e > 0 ? Math.min(up, Math.max(e, lo)) : up;
 }
-function critB(R, aooVal) {
+function critB(R, aooVal, nLocV, bV) {   // overrides (plausible range): AOO, number of locations, decline (b)
   var r = RL(R), as = R.assess || {decline: false, fluct: false, frag: false};
   var aoo = aooVal !== undefined ? aooVal : R.aoo.areaKm2;
   var eoo = isFinite(R.eooKm2) && isFinite(aoo) && R.eooKm2 < aoo ? aoo : R.eooKm2;
-  var nLoc = R.loc ? R.loc.n : NaN, frag = !!as.frag, b = !!as.decline, c = !!as.fluct;
+  var nLoc = nLocV !== undefined ? nLocV : R.loc ? R.loc.n : NaN, frag = !!as.frag, b = bV !== undefined ? !!bV : !!as.decline, c = !!as.fluct;
   var bd = b ? bDecDetail(R) : '', cd = c ? bFlDetail(R) : '';
   var levels = ['CR', 'EN', 'VU'];
   for (var i = 0; i < levels.length; i++) {
@@ -296,7 +301,7 @@ function critD(R, Nv) {
     else if ((MAS.CAT_RANK[cat] || 0) < MAS.CAT_RANK.VU) { cat = 'VU'; code = 'VU D2'; label = 'D2'; }
   } else if (small && (MAS.CAT_RANK[cat] || 0) < MAS.CAT_RANK.NT && anyThreatEvidence(R)) {
     cat = 'NT'; label = 'D2';
-    code = 'NT (nearly meets D2: AOO ' + MAS.fmt(aoo, 0) + ' km², ' + nLoc + ' locations; threats not expected to cause CR/EX in a very short time)';
+    code = 'NT (nearly meets D2: AOO ' + MAS.fmt(aoo, 0) + ' km², ' + nLoc + ' locations; VU D2 only if a specified threat could drive it to CR or EX within 1-2 generations - Guidelines 8)';
   } else if (small && cat === 'NA') code += '; D2 possible (AOO < 20 km² or ≤ 5 locations): tick "plausible threat" if it applies';
   return {category: cat, code: code, label: label, d2Possible: small};
 }
@@ -309,20 +314,129 @@ function critE(R) {
   return {category: 'LC', code: 'LC (E)'};
 }
 function anyThreatEvidence(R) {
-  if (R.declineInferred) return true;
+  if (R.declineInferred || declineEvidence(R).state !== 'NONE') return true;
   var t = MAS.threatCoding(R);
   return t.some(function (x) { return x.timing === 'Ongoing' || x.timing === 'Future'; });
+}
+// ---- continuing decline from the evidence (Guidelines 4.6): any rate counts; observed = significant AOH trend; inferred = loss above
+//      MIN_EVID_KM2 in the last 10 years (sporadic losses count when likely to recur). Strong items decide; the others only support.
+function anthFrac(o) {
+  if (!o || !o.tot) return NaN;
+  var a = 0;
+  for (var k in o.cls) if (o.cls.hasOwnProperty(k) && MAS.threatCodeFor(k)) a += o.cls[k];
+  return a / o.tot;
+}
+function declineEvidence(R) {
+  var ev = [], pend = [], fl = MAS.MIN_EVID_KM2, cfg = R.cfg || {};
+  function add(strong, text) { ev.push({strong: strong, text: text}); }
+  if (R.declineInferred) add(true, 'significant decline of the AOH in the last ' + MAS.TREND_SPAN + ' years (p < ' + MAS.TREND_ALPHA + ')');
+  // primary vegetation cleared: habitat quality falls even when secondary regrowth keeps the natural cover stable
+  if (cfg.doThreats) {
+    if (!(R.TH && R.TH.done)) pend.push('deforestation (Threats)');
+    else ['AOO', 'EOO'].forEach(function (s) {
+      var d = MAS.defStats(R, s);
+      if (d && d.defPrim10 >= fl) add(true, s + ': ' + MAS.fmtHa(d.defPrim10) + ' of primary vegetation cleared in the last 10 years (' + MAS.fmt(d.pctPrim10, 2) +
+        '% of it; secondary regrowth ' + MAS.fmtHa(d.regrow10) + ', MapBiomas Deforestation)');
+    });
+  }
+  // converted land expanding inside occupied cells
+  var C = R.IU && R.IU.cells, ck = cfg.aooKm > 0 ? cfg.aooKm * cfg.aooKm : 4;
+  if (!C) { if (R.IU && !R.IU.done) pend.push('per-cell land cover'); }
+  else {
+    var gain = 0, nC = 0;
+    C.forEach(function (c) { var g = (anthFrac(c.b) - anthFrac(c.a)) * ck; if (g >= fl) { gain += g; nC++; } });
+    if (nC) add(true, 'converted land grew by ' + MAS.fmtHa(gain) + ' in ' + nC + ' of ' + C.length + ' occupied cells (' + R.yA + '-' + R.y1 + ')');
+  }
+  // supporting only
+  var A = R.A && R.A.series, h0 = A && A[R.yA] ? habOf(R, A[R.yA]) : NaN, h1 = A && A[R.y1] ? habOf(R, A[R.y1]) : NaN;
+  if (!R.declineInferred && h0 > 0 && h0 - h1 >= fl) add(false, 'AOH in the AOO ' + MAS.fmt(100 * (h1 - h0) / h0, 2) + '% (' + R.yA + '-' + R.y1 + ', trend not significant)');
+  var f0 = MAS.fragSummary(R, R.y0), f1 = MAS.fragSummary(R, R.year);
+  if (f0 && f1 && f0.total && f1.total && f1.edge90Pct - f0.edge90Pct >= 1)
+    add(false, 'habitat within 90 m of converted land ' + MAS.fmt(f0.edge90Pct) + '% (' + R.y0 + ') -> ' + MAS.fmt(f1.edge90Pct) + '% (' + R.year + ')');
+  var fi = R.TH && R.TH.done ? MAS.fireStats(R, 'AOO') : null;
+  if (fi && fi.natBurned10 >= fl) add(false, 'AOO: ' + MAS.fmtHa(fi.natBurned10) + ' of natural vegetation burned in the last 10 years');
+  var strong = ev.some(function (e) { return e.strong; });
+  return {state: R.declineInferred ? 'OBSERVED' : strong ? 'INFERRED' : 'NONE', items: ev, pending: pend};
+}
+// basis of (b) as applied: the measured trend, the assessor's tick (with the evidence, if any), or none
+function declineBasisText(R) {
+  if (!(R.assess && R.assess.decline)) return 'not applied';
+  if (R.declineInferred) return R.declineBasis;
+  var e = declineEvidence(R).items.filter(function (x) { return x.strong; }).map(function (x) { return x.text; });
+  return 'ticked by the assessor' + (e.length ? '; evidence: ' + e.join('; ') : ' (no land-cover evidence: justify it)');
+}
+// ---- locations from the threat in each occupied cell (Guidelines 4.11): cells with the same dominant threat (converted class >= 5%,
+//      as in the threat coding) and the same protection (strict PAs apart) closer than the location grid are one location;
+//      cells with no threat are clustered the same way (option b: one location per subpopulation)
+function threatLocations(R) {
+  var C = R.IU && R.IU.cells, cells = R.aoo && R.aoo.cells, cin = R.C && R.C.cellIn, D = (R.cfg && R.cfg.locKm) || 10;
+  if (!C || !C.length || !cells) return null;
+  var m = R._tloc;
+  if (m && m.C === C && m.cin === cin && m.D === D) return m.v;
+  var v;
+  if (C.length > 3000) v = {n: NaN, skipped: true, nCells: C.length, D: D};
+  else {
+    var strict = {};
+    (cin || []).forEach(function (p) { strict[p.cell] = p.nS > 0; });
+    var groups = {}, nAff = 0, nIt = 0;
+    C.forEach(function (c) {
+      var by = {}, best = null, cc = cells[c.cell - 1];
+      if (!cc || !cc.recs.length) return;
+      Object.keys(c.b.cls).forEach(function (k) {
+        var t = MAS.threatCodeFor(k), f = c.b.tot ? c.b.cls[k] / c.b.tot : 0;
+        if (t && f >= 0.05) by[t] = (by[t] || 0) + f;
+      });
+      Object.keys(by).forEach(function (t) { if (best === null || by[t] > by[best]) best = t; });
+      var lon = 0, lat = 0;
+      cc.recs.forEach(function (r) { lon += r.lon; lat += r.lat; });
+      var key = (best || 'none') + (strict[c.cell] ? '|strict' : '');
+      (groups[key] = groups[key] || []).push([lon / cc.recs.length, lat / cc.recs.length]);
+      nIt++; if (best) nAff++;
+    });
+    var n = 0, parts = [];
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], lab = g.map(function () { return -1; }), nl = 0;
+      for (var i = 0; i < g.length; i++) {
+        if (lab[i] >= 0) continue;
+        lab[i] = nl;
+        var st = [i];
+        while (st.length) {
+          var a = st.pop();
+          for (var j = 0; j < g.length; j++) if (lab[j] < 0 && MAS.gcDistKm(g[a], g[j]) <= D) { lab[j] = nl; st.push(j); }
+        }
+        nl++;
+      }
+      var kk = k.split('|'), t = kk[0];
+      n += nl;
+      parts.push({threat: t, name: t === 'none' ? 'no converted land' : t + ' ' + (MAS.THREAT[t] ? MAS.THREAT[t][0] : ''), strict: kk.length > 1, cells: g.length, loc: nl});
+    });
+    parts.sort(function (a, b) { return b.cells - a.cells; });
+    v = {n: nAff ? n : NaN, none: !nAff, nAff: nAff, nCells: nIt, parts: parts, D: D, unaffPct: nIt ? 100 * (nIt - nAff) / nIt : NaN};
+  }
+  R._tloc = {C: C, cin: cin, D: D, v: v};
+  return v;
+}
+// plausible range of the number of locations: method chosen in the run (best) and the threat-based count. No threat in any cell, or
+// more than half of the cells unaffected: option (a) of Guidelines 4.11 (locations not used) is plausible, so the upper end is unbounded
+function locRange(R) {
+  var n = R.loc ? R.loc.n : NaN, t = threatLocations(R);
+  if (!t || t.skipped || !isFinite(n)) return {best: n, min: n, max: n, t: t};
+  if (t.none || t.unaffPct > 50) return {best: n, min: t.none ? n : Math.min(n, t.n), max: Infinity, t: t};
+  return {best: n, min: Math.min(n, t.n), max: Math.max(n, t.n), t: t};
 }
 // ---- all criteria, plausible range, attitude to uncertainty (Guidelines 3.2; Standards 2.6), NT and DD rules
 function rlCategories(R) {
   var r = RL(R);
+  var dv = declineEvidence(R), lr = locRange(R), dec = !!(R.assess && R.assess.decline), bPl = !dec && r.bPlaus && dv.state !== 'NONE';
   var A = critA(R), B = critB(R), Bup = critB(R, aooUpper(R));
+  var Blo = critB(R, aooUpper(R), lr.max), Bhi = critB(R, undefined, lr.min, dec || bPl);   // plausible ends: upper AOO + most locations; inferred decline + fewest locations
   var C = critC(R), Clo = isFinite(r.nMax) ? critC(R, r.nMax) : C, Chi = isFinite(r.nMin) ? critC(R, r.nMin) : C;
   var D = critD(R), Dlo = isFinite(r.nMax) ? critD(R, r.nMax) : D, Dhi = isFinite(r.nMin) ? critD(R, r.nMin) : D;
   var E = critE(R);
   var crit = [
     {k: 'A', best: A.category, low: minCat(A.catLow, A.category), high: maxCat(A.catHigh, A.category), code: A.code, label: A.label},
-    {k: 'B', best: B.category, low: minCat(Bup.category, B.category), high: B.category, code: B.code, label: B.label},
+    {k: 'B', best: B.category, low: minCat(Blo.category, B.category), high: maxCat(Bhi.category, B.category), code: B.code, label: B.label,
+      labelLow: Blo.label, labelHigh: Bhi.label},
     {k: 'C', best: C.category, low: minCat(Clo.category, C.category), high: maxCat(Chi.category, C.category), code: C.code, label: C.label},
     {k: 'D', best: D.category, low: minCat(Dlo.category, D.category), high: maxCat(Dhi.category, D.category), code: D.code, label: D.label},
     {k: 'E', best: E.category, low: E.category, high: E.category, code: E.code, label: E.label}];
@@ -339,12 +453,16 @@ function rlCategories(R) {
   var final = dd && r.ddRule ? 'DD' : chosen;
   // criteria met at the final category (all of them are listed, Guidelines 2.2)
   var met = crit.filter(function (c) { return c.best === final && c.label && MAS.isThreatened(final); }).map(function (c) { return c.label; });
-  if (!met.length && MAS.isThreatened(final)) met = crit.filter(function (c) { return (r.attitude === 'PRECAUTIONARY' ? c.high : c.low) === final && c.label; }).map(function (c) { return c.label; });
+  var pre = r.attitude === 'PRECAUTIONARY', endLab = function (c) { return (pre ? c.labelHigh : c.labelLow) || c.label; };
+  if (!met.length && MAS.isThreatened(final)) met = crit.filter(function (c) { return (pre ? c.high : c.low) === final && endLab(c); }).map(endLab);
+  if (pre && final === high && high !== best && (MAS.CAT_RANK[Bhi.category] || 0) > (MAS.CAT_RANK[B.category] || 0) && Bhi.category === high)
+    rule += (rule ? ' ' : '') + 'Highest plausible ' + high + ' from Criterion B with ' + [bPl ? 'the continuing decline inferred from the evidence (b)' : '',
+      lr.min < lr.best ? lr.min + ' threat-based locations' : ''].filter(function (x) { return x; }).join(' and ') + ' (Guidelines 3.2.4, 4.6, 4.11).';
   var nearly = crit.filter(function (c) { return (c.best === 'NT' || (final === 'NT' && MAS.isThreatened(c.high))) && c.label; }).map(function (c) { return c.label; });
   var code = MAS.isThreatened(final) ? final + ' ' + MAS.uniq(met).join('; ') : final === 'NT' ? 'NT' + (nearly.length ? ' (nearly met: ' + MAS.uniq(nearly).join(', ') + ')' : '') : final;
   var star = r.attitude === 'PRECAUTIONARY' && final === high && high !== best ? '*' : '';
   var notation = final + star + (low !== high ? ' (' + high + '-' + low + ')' : '');
-  return {crit: crit, A: A, B: B, Bup: Bup, C: C, D: D, E: E, best: best, low: low, high: high, chosen: chosen,
+  return {crit: crit, A: A, B: B, Bup: Bup, Blo: Blo, Bhi: Bhi, decl: dv, locs: lr, bPlaus: bPl, C: C, D: D, E: E, best: best, low: low, high: high, chosen: chosen,
     category: final, code: code, notation: notation, rule: rule, dd: dd, met: met, nearly: nearly};
 }
 function overallCategory(R) {
@@ -371,7 +489,12 @@ function recordFlags(R) {
     if (cls !== undefined && cls !== null) {
       if (MAS.legOf(cls).group === 'water') f.push('in water (' + MAS.legOf(cls).name + ')');
       if (cls === 24 || cls === 107) f.push('in urban area');
-      if (MAS.legOf(cls).group === 'anthropic') f.push('in converted land now (' + MAS.legOf(cls).name + ')');
+      if (MAS.legOf(cls).group === 'anthropic') {   // converted during the series (possible loss) or already in the first year (coordinates, date or a tolerant species)
+        var c0 = p.lulc_start, g0 = c0 !== undefined && c0 !== null ? MAS.legOf(c0).group : null;
+        f.push(g0 === 'natural' ? 'converted after ' + R.y0 + ' (' + MAS.legOf(c0).name + ' -> ' + MAS.legOf(cls).name + '): occurrence possibly lost' :
+          g0 === 'anthropic' ? 'already converted in ' + R.y0 + ' (' + MAS.legOf(cls).name + '): check the coordinates or the date' :
+          'in converted land now (' + MAS.legOf(cls).name + ')');
+      }
     }
     if (isFinite(r.year) && r.year < RL(R).since) f.push('historical (' + r.year + ' < ' + RL(R).since + ')');
     if (!isFinite(r.year)) f.push('no date');

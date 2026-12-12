@@ -34,7 +34,7 @@ exports.define = function (ns) {
 exports.run = function () {
   MAS.SUMMARY_COLS = ['species', 'scope', 'country', 'n_records', 'n_unique', 'eoo_km2', 'eoo_part_km2', 'aoo_km2', 'aoo_cells',
     'aoo_cell_km', 'n_locations', 'locations_method', 'loc_grid_km', 'n_subpop', 'subpop_radius_km', 'b1_eoo', 'b2_aoo',
-    'size_category', 'category_B', 'code_B', 'subcrit_a', 'subcrit_b', 'subcrit_c', 'decline_basis', 'aoh_km2', 'aoo_upper_km2',
+    'size_category', 'category_B', 'code_B', 'subcrit_a', 'subcrit_b', 'subcrit_c', 'decline_basis', 'decline_evidence', 'n_locations_plausible', 'aoh_km2', 'aoo_upper_km2',
     'b2_range', 'natural_pct_start', 'natural_pct_year', 'natural_pct_eoo_start', 'natural_pct_eoo_year',
     'habitat_trend_eoo_pct_yr', 'habitat_trend_eoo_p', 'habitat_trend_aoo_pct_yr', 'habitat_trend_aoo_p',
     'pa_records_pct', 'pa_aoo_cells', 'pa_aoo_pct', 'pa_eoo_pct', 'pa_eoo_km2', 'pa_natural_eoo_pct', 'pa_n_eoo',
@@ -112,7 +112,8 @@ function summaryFC(R) {
     eoo_km2: MAS.round(R.eooKm2, 1), aoo_km2: R.aoo.areaKm2, aoo_cells: R.aoo.n, n_locations: R.loc.n, locations_method: R.loc.method,
     n_subpop: R.subpop.n, subpop_radius_km: MAS.round(R.subpop.radiusKm, 2), b1_eoo: R.cat.b1, b2_aoo: R.cat.b2,
     size_category: R.cat.combined, category_B: ap.category, code_B: ap.code, subcrit_a: ap.a ? 1 : 0, subcrit_b: ap.b ? 1 : 0,
-    subcrit_c: ap.c ? 1 : 0, decline_basis: R.assess.decline ? R.declineBasis : 'unchecked',
+    subcrit_c: ap.c ? 1 : 0, decline_basis: R.assess.decline ? MAS.declineBasisText(R) : 'unchecked', decline_evidence: MAS.declineEvidence(R).state,
+    n_locations_plausible: (function (l) { return l.min + '-' + (isFinite(l.max) ? l.max : 'not used'); })(MAS.locRange(R)),
     aoh_km2: MAS.round(R.aoh, 2), aoo_upper_km2: MAS.round(R.bounds.upper, 2), b2_range: R.bounds.range,
     natural_pct_start: MAS.round(gA0.natPct, 2), natural_pct_year: MAS.round(gA1.natPct, 2),
     natural_pct_eoo_start: gB0 ? MAS.round(gB0.natPct, 2) : null, natural_pct_eoo_year: gB1 ? MAS.round(gB1.natPct, 2) : null,
@@ -301,7 +302,7 @@ function mapHtml(R, panel) {
       cells: R.aoo.cells.map(function (c) { return c.ring.map(function (p) { return [MAS.round(p[1], 6), MAS.round(p[0], 6)]; }); }),
       records: R.all.map(function (r) { return [MAS.round(r.lat, 6), MAS.round(r.lon, 6), r.id, r.collector + ' ' + r.number, r.country, r.excluded ? 1 : 0, r.source]; }),
       legend: legend,
-      summary: 'EOO ' + MAS.fmt(R.eooKm2, 0) + ' km² | AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² | locations ' + R.loc.n + ' | ' + MAS.applied(R).code
+      summary: 'EOO ' + MAS.fmtKm2(R.eooKm2) + ' | AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² | locations ' + R.loc.n + ' | ' + MAS.applied(R).code
     };
     var html = buildHtml(data);
     l.setValue('Download map (HTML) - interactive Leaflet map');

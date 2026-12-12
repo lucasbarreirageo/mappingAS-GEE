@@ -34,6 +34,7 @@ exports.define = function (ns) {
   MAS.rowsFC = rowsFC;
   MAS.colsOf = colsOf;
   MAS.fmtHa = fmtHa;
+  MAS.fmtKm2 = fmtKm2;
   MAS.donutData = donutData;
   MAS.donutImage = donutImage;
   MAS.legendGrid = legendGrid;
@@ -227,6 +228,7 @@ function rowsFC(header, rows) {
 function colsOf(header) { return header.map(function (h) { return MAS.safeName(h[0]).toLowerCase(); }); }
    // km2 -> ha
 function fmtHa(km2) { return MAS.fmt(km2 * MAS.HA, 0) + ' ha'; }
+function fmtKm2(x) { return MAS.fmt(x, isFinite(x) && Math.abs(x) < 100 ? 1 : 0) + ' km²'; }   // small ranges keep one decimal (8.5 not 9)
 function donutData(parsed) {
   var bc = MAS.byCode(parsed), tot = 0, lv = {};
   for (var c in bc) if (bc.hasOwnProperty(c) && bc[c] > 0) { tot += bc[c]; var l = MAS.level1Of(Number(c)); lv[l] = (lv[l] || 0) + bc[c]; }

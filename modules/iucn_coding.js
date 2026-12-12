@@ -328,12 +328,12 @@ function threatCoding(R) {
     Object.keys(groups).forEach(function (t) {
       // scope = share of the occupied cells affected; severity = AOH lost to the driver within the affected cells (SIS definitions)
       var g = groups[t], scope = 100 * g.cells / cells.length, sev = g.aohIn > 0 ? Math.min(100, 100 * g.gainIn / g.aohIn) : NaN;
-      if (g.cells === 0 && g.gain <= 0) return;
+      if (g.cells === 0) return;   // no occupied cell with >= 5% of the driver: no evidence that it acts on the species
       var timing = g.gain / cells.length > 0.005 ? 'Ongoing' : 'Past, likely to return';
       out.push({code: t, name: MAS.THREAT[t] ? MAS.THREAT[t][0] : t, v4: MAS.THREAT[t] ? MAS.THREAT[t][1] : '', timing: timing, scope: scopeLabel(scope),
         severity: timing === 'Ongoing' ? severityLabel(sev) : 'Unknown', stresses: ['1.1'].concat(frag ? ['1.3'] : []),
-        evidence: 'present (≥ 5%) in ' + MAS.fmt(scope, 0) + '% of the occupied AOO cells in ' + R.y1 + '; in those cells it replaced ' + MAS.fmt(sev, 1) + '% of the AOH of ' + R.yA +
-          ' in ' + W + ' years (' + Object.keys(g.classes).join(', ') + ')', basis: 'per-cell land cover'});
+        evidence: 'present (≥ 5%) in ' + MAS.fmt(scope, 0) + '% of the occupied AOO cells in ' + R.y1 + (isFinite(sev) ? '; in those cells it replaced ' + MAS.fmt(sev, 1) + '% of the AOH of ' + R.yA +
+          ' in ' + W + ' years' : '; those cells had no AOH in ' + R.yA) + ' (' + Object.keys(g.classes).join(', ') + ')', basis: 'per-cell land cover'});
     });
   } else if (R.A && R.A.series[R.yA] && R.A.series[R.y1]) {
     var a0 = MAS.byCode(R.A.series[R.yA]), a1 = MAS.byCode(R.A.series[R.y1]), h0 = MAS.habOf(R, R.A.series[R.yA]);
@@ -352,7 +352,7 @@ function threatCoding(R) {
   ['EOO', 'AOO'].forEach(function (s) {
     if (out.some(function (x) { return x.code === '7.1.1'; })) return;
     var f = R.TH && R.TH.done ? MAS.fireStats(R, s) : null;
-    if (f && f.natBurned10 > 0) out.push({code: '7.1.1', name: MAS.THREAT['7.1.1'][0], v4: MAS.THREAT['7.1'][1], timing: 'Ongoing', scope: 'Unknown',
+    if (f && f.natBurned10 >= MAS.MIN_EVID_KM2) out.push({code: '7.1.1', name: MAS.THREAT['7.1.1'][0], v4: MAS.THREAT['7.1'][1], timing: 'Ongoing', scope: 'Unknown',
       severity: 'Unknown', stresses: ['1.2', '2.1'], evidence: s + ': ' + MAS.fmtHa(f.natBurned10) + ' of natural vegetation burned in the last 10 years (' +
         MAS.fmt(f.pctHabitatPerYear, 2) + '%/yr; MapBiomas Fire)', basis: 'MapBiomas Fire'});
   });
@@ -426,7 +426,7 @@ function checklist(R) {
   var usesBa = ov.met.some(function (m) { return /^B.*a/.test(m); });
   add(/^[A-Z][a-z]+ [a-z\-]+/.test(R.cfg.species), 'Scientific name: ' + R.cfg.species);
   add(true, 'Red List category and criteria: ' + ov.code + (ov.low !== ov.high ? ' (plausible ' + ov.high + '-' + ov.low + ')' : ''));
-  add(true, 'Rationale drafted with the actual estimates (EOO ' + MAS.fmt(R.eooKm2, 0) + ' km², AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km²) - edit in the Red List tab');
+  add(true, 'Rationale drafted with the actual estimates (EOO ' + MAS.fmtKm2(R.eooKm2) + ', AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km²) - edit in the Red List tab');
   add(true, 'Countries of occurrence with presence, origin and seasonality codes (' + R.recCountries.length + ' extant)');
   add(true, 'Georeferenced data and distribution map: records, EOO and AOO with IUCN attributes (Downloads)');
   var pt = popTrend(R);
@@ -463,7 +463,7 @@ function narratives(R) {
   var hab = habitatCoding(R).filter(function (h) { return h.on && h.suitable; });
   var range = sp + ' is known from ' + R.recs.length + ' georeferenced records (' + R.subpop.nUnique + ' unique localities) in ' + cc.join(', ') +
     (adm.length ? ' (' + adm.join(', ') + ')' : '') + '. ' +
-    'Its extent of occurrence (EOO) is ' + MAS.fmt(R.eooKm2, 0) + ' km² (minimum convex polygon around all known occurrences) and its area of occupancy (AOO) is ' +
+    'Its extent of occurrence (EOO) is ' + MAS.fmtKm2(R.eooKm2) + ' (minimum convex polygon around all known occurrences) and its area of occupancy (AOO) is ' +
     MAS.fmt(R.aoo.areaKm2, 0) + ' km² (' + R.aoo.n + ' cells of a ' + R.cfg.aooKm + ' x ' + R.cfg.aooKm + ' km grid). ' +
     'The AOO is a minimum estimate; the area of suitable habitat (' + MAS.aohLabel(R) + ') within the EOO bounds the AOO at ' + MAS.fmt(MAS.aooUpper(R), 0) + ' km². ' +
     (isFinite(R.recElev && R.recElev.min) ? 'Records lie between ' + Math.round(R.recElev.min) + ' and ' + Math.round(R.recElev.max) + ' m elevation. ' : '') +
@@ -488,7 +488,7 @@ function narratives(R) {
   var res = researchNeeded(R, ov.category).filter(function (a) { return a.on; });
   if (res.length) cons += ' Research needed: ' + res.map(function (a) { return a.name.replace(/^[^-]+- /, '').toLowerCase(); }).join('; ') + '.';
   var rationale = sp + ' is ' + (MAS.IUCN_CAT_NAME[ov.category] || ov.category).toLowerCase() + ' (' + ov.code + '). ' +
-    'Its EOO is ' + MAS.fmt(R.eooKm2, 0) + ' km² and AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km²' + (R.loc ? ', at ' + R.loc.n + ' locations' : '') + '. ' +
+    'Its EOO is ' + MAS.fmtKm2(R.eooKm2) + ' and AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km²' + (R.loc ? ', at ' + R.loc.n + ' locations' : '') + '. ' +
     (R.declineInferred ? 'A continuing decline in the area and quality of habitat is inferred from land-cover change. ' : '') +
     (isFinite(ca.reduction) ? 'The AOH-based reduction over ' + ca.window + ' years is ' + MAS.fmt(ca.reduction, 0) + '%. ' : '') +
     (ov.low !== ov.high ? 'Under uncertainty the plausible categories range from ' + ov.low + ' to ' + ov.high + '; ' +

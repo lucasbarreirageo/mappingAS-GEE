@@ -120,13 +120,24 @@ function renderRedListTab(R) {
   // ---------------- Criterion B sub-criteria
   rlHead(T, '6. Criterion B - sub-criteria (a), (b), (c)');
   var cs = MAS.cellSummary(R), per = MAS.recordPeriods(R);
-  var sugg = ['(b iii) ' + (R.declineInferred ? 'SUGGESTED: significant recent decline of the AOH (' + R.declineBasis + ')' : 'no significant AOH decline measured'),
+  var dv = MAS.declineEvidence(R), lr = MAS.locRange(R), lt = lr.t;
+  var sugg = ['(b) continuing decline (Guidelines 4.6): ' + (dv.state === 'OBSERVED' ? 'MEASURED (significant AOH trend) - (iii) ticked by default' : dv.state === 'INFERRED' ?
+      'INFERRED from the evidence below - not ticked; it sets the highest plausible category (box below), which the precautionary attitude adopts' :
+      'no evidence above ' + MAS.fmtHa(MAS.MIN_EVID_KM2) + ' in the last 10 years') +
+    dv.items.map(function (e) { return '\n   • ' + e.text + (e.strong ? '' : ' [supporting only]'); }).join('') + (dv.pending.length ? '\n   still loading: ' + dv.pending.join(', ') : ''),
     '(b ii) / (b iv) ' + (cs ? (cs.lost ? 'SUGGESTED: ' + cs.lost + ' occupied cells lost their habitat since ' + R.yA + '; ' : '') + cs.noHab + ' of ' + cs.n + ' occupied cells have no AOH in ' + R.y1 : 'per-cell land cover still loading'),
     '(b i) ' + (per.historical.n && isFinite(per.current.eoo) && per.all.eoo > 0 ? 'EOO of current records is ' + MAS.fmt(100 * per.current.eoo / per.all.eoo, 0) + '% of the EOO of all records' : 'no dated historical records to compare'),
     '(b v) only from population data (see 7)'];
   var ongoing = MAS.threatCoding(R).filter(function (t) { return t.timing === 'Ongoing' && /declines/.test(t.severity) && !/Negligible/.test(t.severity); });
-  if (!R.declineInferred && ongoing.length) sugg.splice(1, 0, '(b iii) POSSIBLE: ongoing threat causing declines in the occupied cells (' +
+  if (dv.state === 'NONE' && ongoing.length) sugg.splice(1, 0, '(b iii) POSSIBLE: ongoing threat causing declines in the occupied cells (' +
     ongoing.map(function (t) { return t.code + ' ' + t.name; }).join('; ') + ') - tick (iii) as "inferred" if you judge the decline will continue');
+  sugg.push('(a) locations by threat (Guidelines 4.11): ' + (!lt ? 'per-cell land cover still loading' : lt.skipped ? 'not computed (' + lt.nCells + ' cells)' :
+    (lt.none ? 'no converted land (≥ 5%) in any occupied cell - if no other plausible threat exists, locations do not apply and (a) is not met' :
+      lt.n + ' (' + lt.nAff + ' of ' + lt.nCells + ' cells with converted land)') + ': ' + lt.parts.map(function (p) {
+        return p.name + (p.strict ? ' in strict PAs' : '') + ' ' + p.cells + ' cells -> ' + p.loc; }).join('; ') +
+      '. Cells with the same dominant threat closer than ' + lt.D + ' km form one location; cells without a threat count as one per cluster (option b)' +
+      (lt.unaffPct > 50 && !lt.none ? '. WARNING: ' + MAS.fmt(lt.unaffPct, 0) + '% of the cells have no converted land: locations may not be used there (option a) - document the threat used for them' : '') +
+      '. Plausible range ' + lr.min + '-' + (isFinite(lr.max) ? lr.max : 'not applicable') + ' (run: ' + lr.best + ', ' + R.loc.method + ')'));
   MAS.tabAdd(T, rlSmall(sugg.join('\n'), '#6a3d00'));
   function syncDecl() { R.assess.decline = ['i', 'ii', 'iii', 'iv', 'v'].some(function (k) { return r.bDec[k]; }); }
   function syncFl() { R.assess.fluct = ['i', 'ii', 'iii', 'iv'].some(function (k) { return r.bFl[k]; }); }
@@ -136,6 +147,7 @@ function renderRedListTab(R) {
     chk(r.bFl, 'iii', '(iii) locations', syncFl), chk(r.bFl, 'iv', '(iv) mature individuals', syncFl)]));
   MAS.tabAdd(T, MAS.cardRow([chk(R.assess, 'frag', 'Severely fragmented (a): > 50% of the AOO in small, isolated patches (Guidelines 4.8)'),
     chk(r, 'bCertain', 'EOO/AOO estimates are highly certain (NT margin 10% instead of 50%)')]));
+  MAS.tabAdd(T, MAS.cardRow([chk(r, 'bPlaus', 'Inferred decline (b) and threat-based locations set the highest plausible category (Guidelines 3.2.4)')]));
   if (R.cfg.doHabitat) MAS.tabAdd(T, rlSmall(MAS.fragEvidence(R), '#6a3d00'));
   MAS.tabAdd(T, OUT.B);
 
@@ -147,6 +159,9 @@ function renderRedListTab(R) {
   MAS.tabAdd(T, MAS.cardRow([chk(r, 'c2decline', 'C2 continuing decline in mature individuals'), lab('largest subpop.'), nbox('c2ai', 'N', '70px'),
     lab('% in one subpop.'), nbox('c2aii', '%', '55px'), chk(r, 'c2b', 'extreme fluctuations')]));
   MAS.tabAdd(T, MAS.cardRow([chk(r, 'd2threat', 'D2: a plausible threat could drive the taxon to CR or EX in a very short time (1-2 generations)')]));
+  if (!r.d2threat && dv.state !== 'NONE' && ((R.aoo.areaKm2 < MAS.THR.D2.aoo) || R.loc.n <= MAS.THR.D2.loc)) MAS.tabAdd(T, rlSmall('D2 is plausible: AOO ' +
+    R.aoo.areaKm2 + ' km² or ' + R.loc.n + ' locations with a continuing decline ' + dv.state.toLowerCase() + ' (section 6). Tick it only if the threat (e.g. urban expansion, ' +
+    'clearing, fire) could drive the taxon to CR or EX within 1-2 generations (or 3-5 years) of the event; the app does not tick it (Guidelines 8: the AOO or location count alone is not enough).', '#6a3d00'));
   MAS.tabAdd(T, MAS.cardRow([lab('E: probability of extinction (%) in 10 yr/3 gen'), nbox('pE3', '%', '55px'), lab('20 yr/5 gen'), nbox('pE5', '%', '55px'),
     lab('100 yr'), nbox('pE100', '%', '55px')]));
   MAS.tabAdd(T, rlSmall('Criterion E needs a quantitative model (PVA); the Records and Surveys / Threats models for Possibly Extinct (Guidelines 11.3) ' +
@@ -247,12 +262,13 @@ function renderRedListTab(R) {
     // B
     OUT.B.clear();
     var Bup = ov.Bup, sc = MAS.aooScales(R), ah = MAS.alphaHull(R, 2);
-    OUT.B.add(ui.Label('Criterion B: ' + ov.B.code + '  |  with the AOO upper bound (' + MAS.fmt(MAS.aooUpper(R), 0) + ' km²): ' + Bup.code,
+    OUT.B.add(ui.Label('Criterion B: ' + ov.B.code + '  |  with the AOO upper bound (' + MAS.fmtKm2(MAS.aooUpper(R)) + '): ' + Bup.code +
+      (ov.crit[1].low !== ov.crit[1].high ? '\nPlausible: ' + ov.Blo.code + '  to  ' + ov.Bhi.code : ''),
       {fontSize: '13px', fontWeight: 'bold', color: '#7a1f00', whiteSpace: 'pre-wrap'}));
     OUT.B.add(rlSmall('AOO lower bound = occupied cells (' + R.aoo.areaKm2 + ' km²); upper bound = ' +
       (R.IU && isFinite(R.IU.aooUpper) ? 'AOH within the EOO counted on a 2 x 2 km grid (' + MAS.fmt(R.IU.aooUpper, 0) + ' km², Guidelines 4.10.8)' :
         'AOH area in the EOO (' + MAS.fmt(R.bounds ? R.bounds.upper : NaN, 0) + ' km²; 2-km grid count still loading or not available)') +
-      '. Locations: ' + R.loc.n + ' (' + R.loc.method + ') - they must reflect the most serious plausible threat: ' +
+      '. Locations: ' + R.loc.n + ' (' + R.loc.method + '; plausible ' + ov.locs.min + '-' + (isFinite(ov.locs.max) ? ov.locs.max : 'not used') + ', section 6) - they must reflect the most serious plausible threat: ' +
       (MAS.mostSeriousThreat(R) ? MAS.mostSeriousThreat(R).code + ' ' + MAS.mostSeriousThreat(R).name : 'no threat coded yet') + ' (Guidelines 4.11).'));
     OUT.B.add(MAS.tableChart([['AOO grid cell (km)', 'number'], ['Occupied cells', 'number'], ['AOO (km²)', 'number']], sc.map(function (s) { return [s.km, s.n, s.area]; })));
     OUT.B.add(rlSmall('AOO must be measured on 2 x 2 km cells (Guidelines 4.10); other sizes show the scale dependence. Alpha hull (α = 2, for EOO trends only): ' +
@@ -268,9 +284,12 @@ function renderRedListTab(R) {
     var per2 = MAS.recordPeriods(R), fl = MAS.recordFlags(R);
     OUT.recs.add(MAS.tableChart([['Records', 'string'], ['N', 'number'], ['EOO km²', 'number'], ['AOO km²', 'number']],
       [['All used', per2.all.n, MAS.round(per2.all.eoo, 1), per2.all.aoo], ['Current (≥ ' + per2.since + ') + undated', per2.current.n, MAS.round(per2.current.eoo, 1), per2.current.aoo],
-       ['Current, dated only', per2.currentDated.n, MAS.round(per2.currentDated.eoo, 1), per2.currentDated.aoo], ['Historical (< ' + per2.since + ')', per2.historical.n, MAS.round(per2.historical.eoo, 1), per2.historical.aoo]]));
+       ['Current, dated only', per2.currentDated.n, MAS.round(per2.currentDated.eoo, 1), per2.currentDated.aoo], ['Historical (< ' + per2.since + ')', per2.historical.n, MAS.round(per2.historical.eoo, 1), per2.historical.aoo]]
+      .map(function (row) { return row.map(function (v) { return typeof v === 'number' && !isFinite(v) ? null : v; }); })));   // empty groups (e.g. no dated record) have no EOO
     OUT.recs.add(rlSmall('Date last recorded: ' + (isFinite(per2.last) ? per2.last : 'unknown') + '; ' + per2.nUndated + ' undated records. EOO and AOO should use ' +
       'current occurrences only (Guidelines 4.9-4.10); the main run uses every record not excluded.'));
+    if (per2.nUndated && per2.nUndated === R.recs.length) OUT.recs.add(rlSmall('WARNING: no record has a date - current and historical occurrences cannot be told ' +
+      'apart, and records in land converted before ' + R.y0 + ' may be old. Add collection years before relying on EOO, AOO and the decline.', '#7a1f00'));
     OUT.recs.add(MAS.tableChart([['id', 'number'], ['Error', 'string'], ['Flags', 'string'], ['Elevation m', 'number'], ['Admin unit', 'string'], ['Ecoregion', 'string']],
       fl.map(function (f) { return [f.id, f.error ? 'YES' : '', f.flags.join('; '), isFinite(f.rec.elev) ? Math.round(f.rec.elev) : null, (f.rec.adm2 ? f.rec.adm2 + ', ' : '') + (f.rec.adm1 || ''), f.rec.eco || '']; })));
     // coded

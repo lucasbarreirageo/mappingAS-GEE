@@ -1,5 +1,5 @@
 /******************************************************************************
- * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.2.1 (main script)
+ * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.3.0 (main script)
  * EOO / AOO, locations, land-use/land-cover (MapBiomas or Sentinel-2/Esri),
  * time series, protected areas (WDPA) and IUCN Criterion B assessment, for
  * species occurring in one or several countries.
@@ -110,6 +110,13 @@
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.3.0  continuing decline (b) inferred from primary vegetation cleared and converted land grown in the
+ *          occupied cells (>= 1 ha in 10 years; Guidelines 4.6); it sets the highest plausible category and
+ *          is never ticked by itself. Locations from the dominant threat in each occupied cell (Guidelines
+ *          4.11) give a plausible range of locations. WDPA ids read from WDPAID, SITE_ID or the name (the
+ *          one-per-PA locations had counted every record as outside PAs). Threats without an occupied cell
+ *          >= 5% or with < 1 ha burned are not suggested. Warnings for undated records and for records in
+ *          land already converted in the first year. EOO below 100 km² shown with one decimal.
  *   2.2.1  Word export of the Time series and Summary tabs fixed ("Widgets can only be added to one panel
  *          at a time"); the long land-cover and transition tables are built in the browser, without a new
  *          server request; a server table that does not answer in 90 s is left out of the Word file.

@@ -37,7 +37,7 @@ function renderMapTab(R) {
   var clipSel = ui.Select({items: ['EOO', 'AOO', 'Both'], value: R.clip || 'EOO', onChange: function (v) { MAS.drawMap(R, v); }});
   MAS.tabAdd(T, ui.Panel([ui.Label('Raster clipped to', MAS.S.small), clipSel], ui.Panel.Layout.flow('horizontal')));
   var ap = applied(R);
-  MAS.tabNote(T, 'EOO ' + MAS.fmt(R.eooKm2, 0) + ' km² | AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² | locations ' + R.loc.n +
+  MAS.tabNote(T, 'EOO ' + MAS.fmtKm2(R.eooKm2) + ' | AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² | locations ' + R.loc.n +
     ' | subpopulations ' + R.subpop.n + '\nCriterion B: ' + ap.code);
   var parsed = R.hasB ? R.B.series[R.year] : R.A.series[R.year];
   var bc = MAS.byCode(parsed), tot = 0;
@@ -289,18 +289,20 @@ function methodsLines(R) {
       (MAS.APP.manual.filter(function (m) { return m.species === R.cfg.species; }).length ? ' including added points' : ''),
     'AOO: ' + R.cfg.aooKm + ' km grid in a data-centred Lambert azimuthal equal-area projection; minimum of ' + MAS.AOO_N_GRIDS + ' shifted grids.',
     'EOO: minimum convex polygon with great-circle edges (' + MAS.EOO_SEGMENT_KM + ' km), area in the equal-area projection.',
-    'Locations: ' + R.cfg.locKm + ' km grid (minimum of ' + MAS.AOO_N_GRIDS + ' grids)' + (R.wdpa ? '; ' + R.loc.method : '') + '.',
+    'Locations: ' + R.cfg.locKm + ' km grid (minimum of ' + MAS.AOO_N_GRIDS + ' grids)' + (R.wdpa ? '; ' + R.loc.method : '') +
+      '; plausible range with a threat-based count (dominant converted class ≥ 5% per occupied cell, strict PAs apart, cells within ' + R.cfg.locKm + ' km joined; Guidelines 4.11).',
     'Subpopulations: circular buffers of 1/10 of the maximum inter-record distance.',
     'Land cover: ' + R.productLabel + ', ' + R.y0 + '-' + R.y1 + ' (map/conversion year ' + R.year + '); AOO at ' + R.scaleAoo +
       ' m, EOO at ' + R.scaleC + ' m; areas from pixel areas on the ellipsoid.',
     'Continuing decline: linear trend of the AOH on ' + MAS.TREND_N + ' years in the last ' + MAS.TREND_SPAN + ' (p < ' + MAS.TREND_ALPHA +
-      ') -> ' + R.declineBasis + '.',
+      ') -> ' + R.declineBasis + '; otherwise inferred (plausible range only) from primary vegetation cleared or converted land grown in the occupied cells by ≥ ' +
+      MAS.fmtHa(MAS.MIN_EVID_KM2) + ' in the last 10 years (Guidelines 4.6).',
     'Protected areas: ' + (R.wdpa ? 'WDPA (' + R.cfg.wdpaMode + '), groups Ia-III / IV-VI / not reported' : 'not analysed') + '.',
     'Criterion B: IUCN thresholds (CR 100/10 km², EN 5,000/500 km², VU 20,000/2,000 km²; locations 1/5/10) with two of (a), (b), (c).',
     'Area of habitat (AOH): ' + MAS.aohLabel(R) + '; it is the habitat used for Criterion A, the continuing decline and the AOO upper bound.',
     'Criterion ' + MAS.critA(R).sub + ': ' + (MAS.RL(R).aPattern === 'LIN' ? 'linear' : 'exponential') + ' model fitted to the AOH series of the EOO (AOO if no EOO), window ' +
       MAS.critA(R).window + ' years (' + MAS.critA(R).from + '-' + MAS.critA(R).to + '), population response z = ' + MAS.critA(R).z + '.',
-    'Uncertainty: plausible categories from the AOO bounds, the Criterion A models and the population range; attitude ' + MAS.RL(R).attitude.toLowerCase() + ' (Guidelines 3.2).',
+    'Uncertainty: plausible categories from the AOO bounds, the location range, the inferred decline, the Criterion A models and the population range; attitude ' + MAS.RL(R).attitude.toLowerCase() + ' (Guidelines 3.2).',
     'Habitat: ' + (R.cfg.doHabitat ? 'fragmentation in the AOO at 30 m (edge distance, patches by 8-connectivity up to 1024 pixels, isolation ' +
       R.cfg.isoM + ' m, small < ' + R.cfg.patchHa + ' ha); pixel history of every year ' + R.y0 + '-' + R.y1 : 'not analysed') + '.',
     'Threats: ' + (R.cfg.doThreats ? 'MapBiomas Fire (annual burned area) and MapBiomas Deforestation and Secondary Vegetation, where available' : 'not analysed') + '.',
@@ -325,10 +327,11 @@ function renderAssessmentTab(R) {   // the "Summary" tab: read-only; every decis
   MAS.tabHead(T, 'Key figures');
   MAS.tabNote(T, [
     'Records used: ' + R.recs.length + ' (' + R.subpop.nUnique + ' unique localities; ' + R.data.noGeom.length +
-      ' without valid coordinates; ' + (R.all.length - R.recs.length) + ' excluded)',
-    'EOO: ' + MAS.fmt(R.eooKm2, 0) + ' km²' + (isFinite(R.eooKm2) && R.cat.eooAdj !== R.eooKm2 ? ' (raised to the AOO, ' + MAS.fmt(R.cat.eooAdj, 0) + ')' : '') +
+      ' without valid coordinates; ' + (R.all.length - R.recs.length) + ' excluded)' +
+      (R.recs.every(function (r) { return !isFinite(r.year); }) ? ' - WARNING: no record has a date (Red List tab, section 8)' : ''),
+    'EOO: ' + MAS.fmtKm2(R.eooKm2) + (isFinite(R.eooKm2) && R.cat.eooAdj !== R.eooKm2 ? ' (raised to the AOO, ' + MAS.fmtKm2(R.cat.eooAdj) + ')' : '') +
       ' -> B1 size ' + R.cat.b1,
-    'AOO: ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² (' + R.aoo.n + ' cells of ' + R.cfg.aooKm + ' km) -> B2 size ' + R.cat.b2 + '; upper bound ' + MAS.fmt(MAS.aooUpper(R), 0) + ' km²',
+    'AOO: ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² (' + R.aoo.n + ' cells of ' + R.cfg.aooKm + ' km) -> B2 size ' + R.cat.b2 + '; upper bound ' + MAS.fmtKm2(MAS.aooUpper(R)),
     'Locations: ' + R.loc.n + ' (' + R.loc.method + ', ' + R.cfg.locKm + ' km grid' +
       (R.loc.nIn !== null && R.loc.nIn !== undefined ? '; ' + R.loc.nIn + ' in PAs + ' + R.loc.nOut + ' outside' : '') + ') -> ' + MAS.locCategory(R.loc.n),
     'Subpopulations: ' + R.subpop.n + ' (circular buffers of ' + MAS.fmt(R.subpop.radiusKm, 1) + ' km)',
@@ -339,11 +342,15 @@ function renderAssessmentTab(R) {   // the "Summary" tab: read-only; every decis
 
   MAS.tabHead(T, 'Criterion B');
   MAS.tabAdd(T, ui.Label(ap.code, {fontSize: '15px', fontWeight: 'bold', color: '#7a1f00'}));
+  var lr = ov.locs, locTxt = function (x) { return isFinite(x) ? x : 'not used'; };
   MAS.tabNote(T, '(a) ' + (ap.a ? 'met' : 'not met') + ' - ' + R.loc.n + ' locations' + (R.assess.frag ? ', severely fragmented' : '') +
-    '\n(b) ' + (R.assess.decline ? 'met - b(' + MAS.bDecDetail(R) + '); ' + R.declineBasis : 'not met') +
+    (lr.t && !lr.t.skipped && isFinite(lr.best) && lr.min !== lr.max ? ' (plausible ' + locTxt(lr.min) + '-' + locTxt(lr.max) + ' with the threat-based count, Guidelines 4.11)' : '') +
+    '\n(b) ' + (R.assess.decline ? 'met - b(' + MAS.bDecDetail(R) + '); ' + MAS.declineBasisText(R) : ov.decl.state === 'INFERRED' ? 'not ticked - continuing decline inferred from ' +
+      ov.decl.items.filter(function (e) { return e.strong; }).map(function (e) { return e.text; }).join('; ') + (ov.bPlaus ? ' (sets the highest plausible category)' : '') : 'not met') +
     '\n(c) ' + (R.assess.fluct ? 'met - c(' + (MAS.bFlDetail(R) || '-') + ')' : 'not met') +
-    '\nAOO lower bound (occupied cells) ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² -> ' + ap.code + '; upper bound (AOH within the EOO) ' + MAS.fmt(MAS.aooUpper(R), 0) +
-    ' km² -> ' + ov.Bup.code + '.');
+    '\nAOO lower bound (occupied cells) ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² -> ' + ap.code + '; upper bound (AOH within the EOO) ' + MAS.fmtKm2(MAS.aooUpper(R)) +
+    ' -> ' + ov.Bup.code + '.' + (ov.crit[1].low !== ov.crit[1].high ? '\nPlausible range of B: ' + ov.Blo.code + ' (AOO upper bound, ' + locTxt(lr.max) + ' locations) to ' +
+      ov.Bhi.code + ' (' + locTxt(lr.min) + ' locations' + (ov.bPlaus ? ', inferred decline' : '') + ').' : ''));
   var thr = MAS.threatLines(R).concat(MAS.climateLines(R).map(function (l) { return l + ' (Climate tab; IUCN threat 11)'; }));
   if (thr.length) MAS.tabAdd(T, ui.Label('Threat evidence (Threats and Climate tabs):\n' + thr.join('\n'), {fontSize: '12px', color: '#6a3d00', whiteSpace: 'pre-wrap'}));
   if (R.cfg.doHabitat) MAS.tabAdd(T, ui.Label(MAS.fragEvidence(R), {fontSize: '12px', color: '#6a3d00', whiteSpace: 'pre-wrap'}));

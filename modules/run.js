@@ -52,6 +52,8 @@ exports.define = function (ns) {
   MAS.loadTransitions = loadTransitions;
   MAS.launchStats = launchStats;
   MAS.paListFC = paListFC;
+  MAS.paId = paId;
+  MAS.paIds = paIds;
   MAS.renderAll = renderAll;
   MAS.renderOne = renderOne;
   MAS.loadRest = loadRest;
@@ -313,7 +315,7 @@ function stepRange(R) {
   R.studyGeom = R.eooGeom || tmp.geometry().bounds();
   var inSA = recs.filter(function (r) { return r.lon >= -82 && r.lon <= -34 && r.lat >= -56 && r.lat <= 13; }).length;
   R.productKey = cfg.product === 'AUTO' ? (inSA / recs.length >= 0.5 ? 'MAPBIOMAS' : 'ESRI') : cfg.product;
-  MAS.progSet('range', 'ok', 'EOO ' + MAS.fmt(R.eooKm2, 0) + ' km², AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km², ' + R.loc.n +
+  MAS.progSet('range', 'ok', 'EOO ' + MAS.fmtKm2(R.eooKm2) + ', AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km², ' + R.loc.n +
     ' locations, ' + R.subpop.n + ' subpopulations');
   MAS.progSet('product', 'run');
   MAS.lsib.filterBounds(R.studyGeom).aggregate_array('country_na').distinct().evaluate(function (eooRaw, err) {
@@ -621,9 +623,10 @@ function launchStats(R) {
     ee.Dictionary({
       recIn: MAS.fcToDicts(recsC.map(function (f) {
         var hit = w.filterBounds(f.geometry());
-        return ee.Feature(null, {id: f.get('id'), n: hit.size(), names: hit.aggregate_array('NAME'), ids: hit.aggregate_array('WDPAID')});
+        return ee.Feature(null, {id: f.get('id'), n: hit.size(), names: hit.aggregate_array('NAME'), ids: paIds(hit)});
       })),
-      cellIn: MAS.fcToDicts(cellsC.map(function (f) { return ee.Feature(null, {cell: f.get('cell'), n: w.filterBounds(f.geometry()).size()}); })),
+      cellIn: MAS.fcToDicts(cellsC.map(function (f) { var h = w.filterBounds(f.geometry());
+        return ee.Feature(null, {cell: f.get('cell'), n: h.size(), nS: h.filter(ee.Filter.inList('IUCN_CAT', MAS.IUCN_STRICT)).size()}); })),
       list: MAS.fcToDicts(paListFC(R, R.cellsGeom)),
       nEoo: eoo ? w.filterBounds(eoo).size() : 0
     }).evaluate(function (res, err) {
@@ -643,12 +646,18 @@ function launchStats(R) {
     });
   } else { R.done.C = 'none'; }
 }
+// WDPA site id: WDPAID (schema until 2025), SITE_ID (later schema), else the name or the feature index
+function paId(f) {
+  f = ee.Feature(f);
+  return ee.Algorithms.If(f.get('WDPAID'), f.get('WDPAID'), ee.Algorithms.If(f.get('SITE_ID'), f.get('SITE_ID'), ee.Algorithms.If(f.get('NAME'), f.get('NAME'), f.get('system:index'))));
+}
+function paIds(fc) { return fc.map(function (f) { return ee.Feature(null, {pid: paId(f)}); }).aggregate_array('pid'); }
 function paListFC(R, within) {
   var recsC = R.recsInFC, cellsC = R.cellsFC, eoo = R.eooGeom;
   return R.wdpaFC.filterBounds(within).map(function (f) {
     var g = f.geometry();
     return ee.Feature(null, {name: f.get('NAME'), designation: f.get('DESIG_ENG'), iucn_cat: f.get('IUCN_CAT'),
-      status: f.get('STATUS'), status_year: f.get('STATUS_YR'), iso3: f.get('ISO3'), wdpaid: f.get('WDPAID'),
+      status: f.get('STATUS'), status_year: f.get('STATUS_YR'), iso3: f.get('ISO3'), wdpaid: paId(f),
       marine: f.get('MARINE'), n_records: recsC.filterBounds(g).size(), aoo_cells: cellsC.filterBounds(g).size(),
       overlap_eoo_km2: eoo ? g.intersection(eoo, ee.ErrorMargin(100)).area(100).divide(1e6) : null});
   });

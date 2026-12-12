@@ -113,7 +113,10 @@ function sisCSV(R) {
   add('Scope', r.scope, '', '', '', '', '');
   add('Data field', 'EOO', 'Extent of occurrence (km2)', MAS.round(R.eooKm2, 1), '', '', 'minimum convex polygon');
   add('Data field', 'AOO', 'Area of occupancy (km2)', R.aoo.areaKm2 + '-' + MAS.round(MAS.aooUpper(R), 0), R.aoo.areaKm2, '', 'best = records on a ' + R.cfg.aooKm + ' km grid; upper = AOH within the grid');
-  add('Data field', 'LOC', 'Number of locations', R.loc.n, '', '', R.loc.method);
+  add('Data field', 'LOC', 'Number of locations', R.loc.n, isFinite(ov.locs.best) && ov.locs.min !== ov.locs.max ? ov.locs.min + '-' + (isFinite(ov.locs.max) ? ov.locs.max : 'not used') : '', '',
+    R.loc.method + (ov.locs.t && isFinite(ov.locs.t.n) ? '; threat-based ' + ov.locs.t.n + ' (Guidelines 4.11)' : ''));
+  add('Data field', 'CD', 'Continuing decline (b)', R.assess.decline ? 'Yes' : ov.decl.state === 'INFERRED' ? 'Inferred' : 'No', '', '',
+    ov.decl.items.filter(function (e) { return e.strong; }).map(function (e) { return e.text; }).join('; '));
   add('Data field', 'SF', 'Severely fragmented', R.assess.frag ? 'Yes' : 'No', '', '', '');
   add('Data field', 'GL', 'Generation length (years)', MAS.round(gl.gl, 2), '', '', gl.how);
   add('Data field', 'RED', 'Population reduction (%)', MAS.round(ov.A.reduction, 1), MAS.round(ov.A.redLow, 1) + '-' + MAS.round(ov.A.redHigh, 1), ov.A.from + '-' + ov.A.to, ov.A.sub + ov.A.letters + ' ' + ov.A.qualifier);
@@ -221,7 +224,7 @@ function bioclimateDoc(R) {
     '<p>e. Other: model run in Google Earth Engine with the mappingAS app; all settings are listed below and the app reproduces the run.</p>';
   h += '<h2>2. Species data (the response variable)</h2><p>a. Type: presence-background.</p><p>b. Species occurrence data</p>' +
     '<p>(i) Source: ' + MAS.esc(MAS.dataSources(R)[0]) + '</p><p>(ii) Record types: ' + Object.keys(types).map(function (k) { return k + ' ' + MAS.fmt(100 * types[k] / R.recs.length, 0) + '%'; }).join(', ') + '.</p>' +
-    '<p>(iii) Geographic extent: all records retained after the checks (' + R.recCountries.join(', ') + '; EOO ' + MAS.fmt(R.eooKm2, 0) + ' km²), covering the known range.</p>' +
+    '<p>(iii) Geographic extent: all records retained after the checks (' + R.recCountries.join(', ') + '; EOO ' + MAS.fmtKm2(R.eooKm2) + '), covering the known range.</p>' +
     '<p>(iv) Temporal extent: ' + (ys.length ? Math.min.apply(null, ys) + '-' + Math.max.apply(null, ys) : 'dates not available') + ' (' + per.nUndated + ' undated records).</p>' +
     '<p>(v) Bias reduction: records with georeferencing errors excluded by the assessor (ids ' + (R.cfg.exclude.join(', ') || 'none') + '); duplicates removed; spatial thinning at ' +
       c.thinKm + ' km (one record per ' + c.thinKm + ' km, at least the 1 km resolution of the predictors; Aiello-Lammens et al. 2015).</p><p>(vi) Sample size: ' + S.nP + ' presences.</p>' +

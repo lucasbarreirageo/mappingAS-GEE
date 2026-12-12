@@ -2,7 +2,7 @@
 
 **Preliminary IUCN Red List assessments in Google Earth Engine**
 
-Version 2.2.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
+Version 2.3.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
 
 mappingAS GEE turns a table of occurrence records into a documented, preliminary IUCN Red List assessment. It
 computes the range parameters of Criterion B, measures habitat loss and fragmentation from annual land-cover
@@ -355,6 +355,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.3.0** | Criterion B under uncertainty (Guidelines 3.2.4). Continuing decline (b) is now also *inferred* from the evidence: primary vegetation cleared (MapBiomas Deforestation and Secondary Vegetation) or converted land grown inside the occupied cells by ≥ 1 ha in the last 10 years (Guidelines 4.6); AOH change, edge increase and fire are shown as supporting evidence. An inferred decline is never ticked by itself: it sets the highest plausible category, which the precautionary attitude adopts (option in the Red List tab, section 6). Locations are also counted from the dominant threat in each occupied cell (converted class ≥ 5%, strict PAs apart, cells closer than the location grid joined; Guidelines 4.11); with the run's count they give a plausible range, unbounded when more than half of the cells have no threat (option a). D2 is flagged as plausible but never ticked (Guidelines 8). Fixes: WDPA ids read from WDPAID, SITE_ID or the name (the one-location-per-PA method counted every record as outside PAs); threats without any occupied cell ≥ 5% and fire below 1 ha are no longer suggested; no "NA%" severity; warnings for undated records and for records in land already converted in the first year; EOO below 100 km² shown with one decimal. |
 | **2.2.1** | Word export fixed for the Time series and Summary tabs (error "Widgets can only be added to one panel at a time" when the tab was drawn again during the export). The tables of annual land cover and of transitions by country and protection are built in the browser from the results already loaded, so their CSV links and the Word export no longer wait for a new server computation; a server table that does not answer in 90 s is left out of the Word file and keeps its CSV link in the tab. |
 | **2.2.0** | Bioclimate model (Criterion A3): the reduction is measured from the present (window centred on the assessment year) to the future, as the Guidelines require (before: from 1995–2014); only suitability at or above the threshold is summed (Guidelines 12.1.9); GCM changes use every day of every year, computed on the GCM grid and interpolated once (before: two days per month in alternate years); the no-dispersal and limited-dispersal masks start from the cells suitable at present. |
 | **2.1.0** | Export card at the end of each tab (Word with texts, tables, charts and settings), Word of all tabs and a spatial data panel with every vector and raster layer (Summary tab). Files built in the browser (Word, HTML report, SIS tables, GeoJSON) now download in the Code Editor (own base64 encoder). Variable screening in steps (no browser freeze). |
@@ -365,7 +366,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 ## 11. How to cite
 
-Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.2.1.
+Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.3.0.
 https://github.com/lucasbarreirageo/mappingAS-GEE
 
 Please also cite the R package mappingAS (https://github.com/lucasbarreirageo/mappingAS), the IUCN documents

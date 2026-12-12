@@ -260,6 +260,6 @@ function paPolygonsFC(R) {
   var within = R.eooGeom || R.cellsGeom;
   return R.wdpaFC.filterBounds(within).map(function (f) {
     return ee.Feature(f.geometry().simplify(50), {name: f.get('NAME'), designation: f.get('DESIG_ENG'), iucn_cat: f.get('IUCN_CAT'),
-      status: f.get('STATUS'), status_year: f.get('STATUS_YR'), iso3: f.get('ISO3'), wdpaid: f.get('WDPAID')});
+      status: f.get('STATUS'), status_year: f.get('STATUS_YR'), iso3: f.get('ISO3'), wdpaid: MAS.paId(f)});
   });
 }

@@ -290,7 +290,7 @@ function fullStage(R, row, end) {
       var w = R.wdpaFC;
       ee.Dictionary({
         recIn: MAS.fcToDicts(ee.FeatureCollection(R.recs.map(function (r) { return ee.Feature(ee.Geometry.Point([r.lon, r.lat]), {id: r.id}); }))
-          .map(function (f) { var hit = w.filterBounds(f.geometry()); return ee.Feature(null, {id: f.get('id'), n: hit.size(), ids: hit.aggregate_array('WDPAID')}); })),
+          .map(function (f) { var hit = w.filterBounds(f.geometry()); return ee.Feature(null, {id: f.get('id'), n: hit.size(), ids: MAS.paIds(hit)}); })),
         cellIn: MAS.fcToDicts(R.cellsFC.map(function (f) { return ee.Feature(null, {n: w.filterBounds(f.geometry()).size()}); })),
         nEoo: R.eooGeom ? w.filterBounds(R.eooGeom).size() : 0
       }).evaluate(function (res, err2) {

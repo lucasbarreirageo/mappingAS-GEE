@@ -36,7 +36,7 @@ exports.define = function (ns) {
 };
 
 exports.run = function () {
-  MAS.APP_VERSION = 'mappingAS GEE 2.2.1';
+  MAS.APP_VERSION = 'mappingAS GEE 2.3.0';
   MAS.GROUP_COLORS = {natural: '#1f8d49', anthropic: '#ffd966', water: '#2532e4', other: '#d4271e'};
 };
 
@@ -178,7 +178,7 @@ function buildReport(R) {
     esc(now.toISOString().slice(0, 10)) + ' - ' + esc(MAS.APP_VERSION) + '</p></div><div class="cat" style="background:' + catCol + '"><b>' + esc(ov.category) +
     '</b><span>' + esc(ov.code) + (ov.low !== ov.high ? ' [' + esc(ov.notation) + ']' : '') + '</span></div></header>');
   parts.push('<div class="kpis">' + [
-    ['EOO', nf(R.eooKm2, 0) + ' km²', 'B1 ' + R.cat.b1], ['AOO', nf(R.aoo.areaKm2, 0) + ' km²', 'B2 ' + R.cat.b2], ['Locations', R.loc.n, MAS.locCategory(R.loc.n)],
+    ['EOO', MAS.fmtKm2(R.eooKm2), 'B1 ' + R.cat.b1], ['AOO', nf(R.aoo.areaKm2, 0) + ' km²', 'B2 ' + R.cat.b2], ['Locations', R.loc.n, MAS.locCategory(R.loc.n)],
     ['Subpopulations', R.subpop.n, nf(R.subpop.radiusKm, 1) + ' km buffers'], ['Records', R.recs.length, R.subpop.nUnique + ' unique localities'],
     ['Habitat change ' + ca.from + '-' + ca.to, isFinite(ca.reduction) ? (ca.reduction > 0 ? '−' : '+') + nf(Math.abs(ca.reduction), 1) + '%' : '–', 'Criterion A: ' + ca.code]
   ].map(function (k) { return '<div><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b><span>' + esc(k[2]) + '</span></div>'; }).join('') + '</div>');
@@ -190,11 +190,14 @@ function buildReport(R) {
   }));
   // ---- criteria
   parts.push(safeSection('crit', 'IUCN criteria', function () {
+    var dv = MAS.declineEvidence(R), lr = MAS.locRange(R);
     var h = '<h3>Criterion B - geographic range</h3>' + htmlTable(['Item', 'Value', 'Result'], [
       ['EOO (B1)', nf(R.eooKm2, 1) + ' km²' + (isFinite(R.eooKm2) && R.cat.eooAdj !== R.eooKm2 ? ' (raised to the AOO: ' + nf(R.cat.eooAdj, 0) + ')' : ''), R.cat.b1],
       ['AOO (B2)', nf(R.aoo.areaKm2, 0) + ' km² (' + R.aoo.n + ' cells of ' + R.cfg.aooKm + ' km)', R.cat.b2],
-      ['(a) locations / severe fragmentation', R.loc.n + ' locations (' + R.loc.method + ', ' + R.cfg.locKm + ' km)' + (R.assess.frag ? '; severely fragmented' : ''), ap.a ? 'met' : 'not met'],
-      ['(b) continuing decline', R.assess.decline ? R.declineBasis : 'not applied', R.assess.decline ? 'met' : 'not met'],
+      ['(a) locations / severe fragmentation', R.loc.n + ' locations (' + R.loc.method + ', ' + R.cfg.locKm + ' km)' + (R.assess.frag ? '; severely fragmented' : '') +
+        (isFinite(lr.best) && lr.min !== lr.max ? '; plausible ' + lr.min + '-' + (isFinite(lr.max) ? lr.max : 'not used') + ' with the threat-based count' : ''), ap.a ? 'met' : 'not met'],
+      ['(b) continuing decline', R.assess.decline ? MAS.declineBasisText(R) : dv.state === 'INFERRED' ? 'inferred, not applied to the best estimate: ' +
+        dv.items.filter(function (e) { return e.strong; }).map(function (e) { return e.text; }).join('; ') : 'not applied', R.assess.decline ? 'met' : dv.state === 'INFERRED' ? 'plausible' : 'not met'],
       ['(c) extreme fluctuations', R.assess.fluct ? 'applied' : 'not applied', R.assess.fluct ? 'met' : 'not met'],
       [{html: '<b>Criterion B</b>'}, '', {html: '<b>' + esc(ap.code) + '</b>'}]]);
     h += '<p>Uncertainty in the AOO: lower bound (occupied cells) ' + nf(R.bounds.lower, 0) + ' km² → ' + esc(R.bounds.catLower) + '; upper bound (area of natural habitat in the EOO, ' +
