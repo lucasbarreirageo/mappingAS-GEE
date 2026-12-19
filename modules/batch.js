@@ -118,8 +118,14 @@ function getMBCached(key, cb) {
 }
 function getSources(R, cb) {
   var cfg = R.cfg;
-  var inSA = R.recs.filter(function (r) { return r.lon >= -82 && r.lon <= -34 && r.lat >= -56 && r.lat <= 13; }).length;
-  R.productKey = cfg.product === 'AUTO' ? (inSA / R.recs.length >= 0.5 ? 'MAPBIOMAS' : 'ESRI') : cfg.product;
+  R.productKey = MAS.chooseProduct(R.recs, cfg.product);
+  if (R.productKey === 'GLC') {
+    MAS.resolveGLC(function (g) {
+      if (!g) { cb('GLC_FCS30D unavailable'); return; }
+      R.order = [g]; R.productLabel = 'GLC_FCS30D global 30 m'; cb(null);
+    });
+    return;
+  }
   if (R.productKey === 'ESRI') {
     var done = function (yrs) {
       if (!yrs.length) { cb('no Sentinel-2 / Esri years'); return; }
@@ -154,7 +160,16 @@ function getSources(R, cb) {
       var am = found.amazon ? [found.amazon] : [];
       R.order = cfg.strategy === 'REGIONAL_FIRST' ? nat.concat(am) : am.concat(nat);
       R.productLabel = 'MapBiomas';
-      cb(R.order.length ? null : 'no MapBiomas collection for this area');
+      var out = MAS.countriesOutsideMB(R.recs);
+      if (!out.length) { cb(R.order.length ? null : 'no MapBiomas collection for this area'); return; }
+      MAS.resolveGLC(function (g) {   // records outside MapBiomas countries: GLC_FCS30D beneath MapBiomas
+        if (g) {
+          var gf = {}; for (var k in g) if (g.hasOwnProperty(k)) gf[k] = g[k];
+          gf.gapFill = true; gf.label = g.label + ' - records outside MapBiomas (' + out.join(', ') + ')';
+          R.order = [gf].concat(R.order); R.productLabel = 'MapBiomas + GLC_FCS30D outside it';
+        }
+        cb(R.order.length ? null : 'no land-cover product for this area');
+      });
       return;
     }
     getMBCached(keys[i], function (s) { if (s) found[keys[i]] = s; next(i + 1); });
@@ -163,16 +178,7 @@ function getSources(R, cb) {
 // ---- images and geometries of one species (no country split; protection zones only)
 function prepImages(R) {
   var cfg = R.cfg;
-  var common = R.order[0].years.slice(), union = [];
-  R.order.forEach(function (s) {
-    common = common.filter(function (y) { return s.years.indexOf(y) >= 0; });
-    union = MAS.uniq(union.concat(s.years));
-  });
-  union.sort(function (a, b) { return a - b; });
-  if (!common.length) common = union;
-  var ys = isFinite(cfg.startYear) ? cfg.startYear : common[0];
-  var ye = isFinite(cfg.endYear) ? cfg.endYear : common[common.length - 1];
-  R.years = union.filter(function (y) { return y >= ys && y <= ye; });
+  R.years = MAS.periodYears(R.order, cfg).years;
   if (!R.years.length) return 'no land-cover years in the period';
   R.y0 = R.years[0]; R.y1 = R.years[R.years.length - 1];
   R.year = isFinite(cfg.year) && R.years.indexOf(cfg.year) >= 0 ? cfg.year : R.y1;

@@ -305,7 +305,9 @@ function methodsLines(R) {
     'Uncertainty: plausible categories from the AOO bounds, the location range, the inferred decline, the Criterion A models and the population range; attitude ' + MAS.RL(R).attitude.toLowerCase() + ' (Guidelines 3.2).',
     'Habitat: ' + (R.cfg.doHabitat ? 'fragmentation in the AOO at 30 m (edge distance, patches by 8-connectivity up to 1024 pixels, isolation ' +
       R.cfg.isoM + ' m, small < ' + R.cfg.patchHa + ' ha); pixel history of every year ' + R.y0 + '-' + R.y1 : 'not analysed') + '.',
-    'Threats: ' + (R.cfg.doThreats ? 'MapBiomas Fire (annual burned area) and MapBiomas Deforestation and Secondary Vegetation, where available' : 'not analysed') + '.',
+    'Threats: ' + (R.cfg.doThreats ? 'MapBiomas Fire (annual burned area) and MapBiomas Deforestation and Secondary Vegetation where they exist; elsewhere MODIS MCD64A1 ' +
+      '(VIIRS VNP64A1 for years MODIS lacks; 500 m, so the fire evidence floor is one pixel), JRC TMF in the humid tropics and Hansen GFC tree cover loss' +
+      (R.TH && R.TH.fireSrc ? ' (used: ' + MAS.thematicNames(R.TH.fireSrc.concat(R.TH.defSrc || [])) + ')' : '') : 'not analysed') + '.',
     'Climate: ' + (R.cfg.doClimate ? 'TerraClimate (annual and monthly, ~4.6 km), ENSO phases from the NOAA ONI, ERA5-Land for the last 24 months' +
       (R.cfg.doCmip ? ', NEX-GDDP-CMIP6 projections (5 models, SSP2-4.5 and SSP5-8.5)' : '') : 'not analysed') + '.'
   ];

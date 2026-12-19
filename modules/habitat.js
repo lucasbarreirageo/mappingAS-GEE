@@ -14,7 +14,8 @@
 //             regrowth, conversion, age of natural vegetation, number of changes),
 //             following mapbiomas/platform-analysis and mapbiomas/brazil-degradation.
 //   Criterion A: A2c - reduction of natural habitat over max(10 years, 3 generations).
-//   Threats : MapBiomas Fire (annual burned area, frequency) and MapBiomas Deforestation
+//   Threats : MapBiomas Fire (annual burned area, frequency) and MapBiomas Deforestation; MODIS/VIIRS burned area,
+//             JRC TMF and Hansen GFC in countries without them
 //             and Secondary Vegetation, for the countries where they exist.
 // ============================================================================
 
@@ -35,6 +36,11 @@ exports.define = function (ns) {
   MAS.renderHabitatTab = renderHabitatTab;
   MAS.resolveThematic = resolveThematic;
   MAS.thematicFor = thematicFor;
+  MAS.resolveGlobalFire = resolveGlobalFire;
+  MAS.resolveGlobalDef = resolveGlobalDef;
+  MAS.fireFloorKm2 = fireFloorKm2;
+  MAS.defIsGlobal = defIsGlobal;
+  MAS.thematicNames = thematicNames;
   MAS.fireImage = fireImage;
   MAS.defImage = defImage;
   MAS.coveragePct = coveragePct;
@@ -79,6 +85,15 @@ exports.run = function () {
     argentina: {label: 'MapBiomas Deforestation Argentina', countries: ['Argentina'], ids: [MBP + 'argentina/lulc/collection2/mapbiomas_argentina_collection2_deforestation_secondary_vegetation_v1']}
   };
   MAS.DEF_PREFIX = 'classification_';
+  // Global products for countries without MapBiomas Fire / Deforestation (MapBiomas is always used where it exists).
+  // Fire: MODIS MCD64A1 v6.1 (monthly, 500 m, 2001-) and VIIRS VNP64A1 v2 for full years MODIS lacks. Pixel ~21 ha: smaller
+  // burns are missed, so the evidence floor for fire becomes one pixel.
+  MAS.GLOBAL_FIRE = {modis: 'MODIS/061/MCD64A1', viirs: 'NASA/VIIRS/002/VNP64A1', pixelKm2: 0.2146};
+  // Deforestation: JRC Tropical Moist Forests annual change (humid tropics: undisturbed/degraded = primary, regrowth = secondary)
+  // and, outside its footprint, Hansen Global Forest Change (tree cover >= 30% in 2000; loss = clearing; no regrowth after 2012).
+  MAS.GLOBAL_DEF = {tmf: ['projects/JRC/TMF/v1_2025/AnnualChanges', 'projects/JRC/TMF/v1_2024/AnnualChanges'],
+    hansen: ['UMD/hansen/global_forest_change_2025_v1_13', 'UMD/hansen/global_forest_change_2024_v1_12', 'UMD/hansen/global_forest_change_2023_v1_11'],
+    treeMin: 30};
   MAS.DEF_CLASSES = {1: ['Anthropic', '#fffbc2'], 2: ['Primary vegetation', '#09611f'], 3: ['Secondary vegetation', '#4ea376'],
     4: ['Deforestation of primary vegetation', '#e31a1c'], 5: ['Secondary vegetation regrowth', '#94fc03'],
     6: ['Deforestation of secondary vegetation', '#ffa500']};
@@ -438,17 +453,106 @@ function thematicFor(R, reg, regName, prefix, cb) {
   });
   var out = [];
   (function next(i) {
-    if (i >= keys.length) { cb(out); return; }
-    resolveThematic(reg, regName, keys[i], prefix, function (s) { if (s) out.push(s); next(i + 1); });
+    if (i < keys.length) { resolveThematic(reg, regName, keys[i], prefix, function (s) { if (s) out.push(s); next(i + 1); }); return; }
+    var covered = [];
+    out.forEach(function (s) { covered = covered.concat(s.countries); });
+    var comp = R.allCountries.filter(function (c) { return covered.indexOf(c) < 0; });
+    var glob = regName === 'fire' ? resolveGlobalFire : regName === 'def' ? resolveGlobalDef : null;
+    if (!comp.length || !glob) { cb(out); return; }
+    glob(function (g) {   // global product only in the countries left without MapBiomas (country mask from LSIB, as for the zones)
+      if (g) {
+        var w = {key: g.key, label: g.label + ' - ' + comp.join(', '), id: g.id, years: g.years, countries: comp, global: true, pixelKm2: g.pixelKm2};
+        w.image = function (y) { return g.image(y).updateMask(countryMask(R, [w])); };
+        out.push(w);
+      }
+      cb(out);
+    });
   })(0);
 }
+// years of a collection with all 12 monthly images (client dictionary year -> count)
+function fullYears(times) {
+  var n = {}, out = [];
+  (times || []).forEach(function (t) { var y = new Date(t).getUTCFullYear(); n[y] = (n[y] || 0) + 1; });
+  for (var y in n) if (n.hasOwnProperty(y) && n[y] >= 12) out.push(Number(y));
+  return out.sort(function (a, b) { return a - b; });
+}
+function resolveGlobalFire(cb) {
+  var ck = 'global:fire';
+  if (MAS.THEMATIC_CACHE.hasOwnProperty(ck)) { cb(MAS.THEMATIC_CACHE[ck]); return; }
+  var md = ee.ImageCollection(MAS.GLOBAL_FIRE.modis), vi = ee.ImageCollection(MAS.GLOBAL_FIRE.viirs);
+  ee.List([md.aggregate_array('system:time_start'), vi.aggregate_array('system:time_start')]).evaluate(function (d, err) {
+    if (err || !d) { MAS.THEMATIC_CACHE[ck] = null; cb(null); return; }
+    var ym = fullYears(d[0]), yv = fullYears(d[1]).filter(function (y) { return ym.indexOf(y) < 0; });
+    var yrs = ym.concat(yv).sort(function (a, b) { return a - b; });
+    if (!yrs.length) { MAS.THEMATIC_CACHE[ck] = null; cb(null); return; }
+    var out = {key: 'global_fire', label: 'MODIS MCD64A1 500 m' + (yv.length ? ' (VIIRS VNP64A1 ' + yv.join(', ') + ')' : ''),
+      id: MAS.GLOBAL_FIRE.modis + (yv.length ? ' + ' + MAS.GLOBAL_FIRE.viirs : ''), years: yrs, pixelKm2: MAS.GLOBAL_FIRE.pixelKm2,
+      image: function (y) {   // burned at least once in the year (burn day 1-366; 0 unburned, negative unmapped or water)
+        var c = ym.indexOf(y) >= 0 ? md.select('BurnDate') : vi.select('Burn_Date');
+        return c.filterDate(y + '-01-01', (y + 1) + '-01-01').max().gt(0);
+      }};
+    MAS.THEMATIC_CACHE[ck] = out; cb(out);
+  });
+}
+// classes of the MapBiomas deforestation product (DEF_CLASSES) from TMF, and from Hansen outside the TMF footprint
+function resolveGlobalDef(cb) {
+  var ck = 'global:def';
+  if (MAS.THEMATIC_CACHE.hasOwnProperty(ck)) { cb(MAS.THEMATIC_CACHE[ck]); return; }
+  var G = MAS.GLOBAL_DEF;
+  function first(ids, get, done, i) {
+    i = i || 0;
+    if (i >= ids.length) { done(null, null); return; }
+    get(ids[i]).evaluate(function (b, err) { if (err || !b || !b.length) first(ids, get, done, i + 1); else done(ids[i], b); });
+  }
+  first(G.tmf, function (id) { return ee.ImageCollection(id).first().bandNames(); }, function (tid, tb) {
+    first(G.hansen, function (id) { return ee.Image(id).bandNames(); }, function (hid) {
+      var ty = [], hy = [];
+      (tb || []).forEach(function (b) { var m = /^Dec(\d{4})$/.exec(b); if (m) ty.push(Number(m[1])); });
+      ty.sort(function (a, b) { return a - b; });
+      var tyy = ty.filter(function (y) { return ty.indexOf(y - 1) >= 0; });   // a change year needs the previous year
+      var he = hid ? Number(/(\d{4})_v1_\d+$/.exec(hid)[1]) : 0;
+      for (var y = 2001; y <= he; y++) hy.push(y);
+      var yrs = MAS.uniq(tyy.concat(hy)).sort(function (a, b) { return a - b; });
+      if (!yrs.length) { MAS.THEMATIC_CACHE[ck] = null; cb(null); return; }
+      var tm = tid ? ee.ImageCollection(tid).mosaic() : null, hz = hid ? ee.Image(hid) : null;
+      var out = {key: 'global_def', label: [tid ? 'JRC TMF (humid tropics)' : '', hid ? 'Hansen GFC tree cover' + (tid ? ' elsewhere' : '') : '']
+        .filter(function (x) { return x; }).join(' + '), id: [tid, hid].filter(function (x) { return x; }).join(' + '), years: yrs, pixelKm2: 0.0009,
+        image: function (yy) {
+          var parts = [];
+          if (hz && hy.indexOf(yy) >= 0) {   // 2 forest still standing, 4 loss in this year; lost before: unknown status, masked
+            var fo = hz.select('treecover2000').gte(G.treeMin), ly = hz.select('lossyear').unmask(0), k = yy - 2000;   // lossyear: 1-25 = 2001-2025, masked where no loss
+            var h = ee.Image(2).where(ly.eq(k), 4).updateMask(fo.and(ly.eq(0).or(ly.gte(k))));
+            if (tm && ty.indexOf(yy) >= 0) h = h.updateMask(tm.select('Dec' + yy).mask().not());
+            parts.push(h);
+          }
+          if (tm && tyy.indexOf(yy) >= 0) {   // 1 undisturbed, 2 degraded, 3 deforested, 4 regrowth, 5 water, 6 other
+            var c = tm.select('Dec' + yy), p = tm.select('Dec' + (yy - 1));
+            var t = ee.Image(1).where(c.lte(2), 2).where(c.eq(3).and(p.lte(2)), 4).where(c.eq(3).and(p.eq(4)), 6)
+              .where(c.eq(4), 3).where(c.eq(4).and(p.neq(4)), 5).updateMask(c.lte(4));
+            parts.push(t);
+          }
+          return parts.length ? ee.ImageCollection(parts.map(function (x) { return x.toInt(); })).mosaic() : ee.Image(0).selfMask();
+        }};
+      MAS.THEMATIC_CACHE[ck] = out; cb(out);
+    });
+  });
+}
+function fireFloorKm2(R) {   // smallest burned area read as evidence: 1 ha, or one pixel where a coarse global product is used
+  var g = R.TH && R.TH.fireSrc ? R.TH.fireSrc.filter(function (s) { return s.global; }) : [];
+  return g.length ? Math.max(MAS.MIN_EVID_KM2, g[0].pixelKm2) : MAS.MIN_EVID_KM2;
+}
+function thematicNames(srcs, none) {
+  return srcs && srcs.length ? srcs.map(function (s) { return s.label; }).join('; ') : none || 'none';
+}
+function defIsGlobal(R) { return !!(R.TH && R.TH.defSrc && R.TH.defSrc.some(function (s) { return s.global; })); }
 function fireImage(srcs, y) {
   var imgs = srcs.filter(function (s) { return s.years.indexOf(y) >= 0; })
-    .map(function (s) { return s.img.select(MAS.FIRE_PREFIX + y).gt(0).selfMask().rename('b'); });
+    .map(function (s) { return (s.image ? s.image(y) : s.img.select(MAS.FIRE_PREFIX + y).gt(0)).selfMask().rename('b'); });
   return imgs.length ? ee.ImageCollection(imgs).mosaic() : ee.Image(0).selfMask().rename('b');
 }
 function defImage(srcs, y) {
   var imgs = srcs.filter(function (s) { return s.years.indexOf(y) >= 0; }).map(function (s) {
+    if (s.image) return s.image(y).toInt().selfMask().rename('d');
     var d = s.img.select(MAS.DEF_PREFIX + y);
     return d.where(d.gt(7), d.divide(100).floor()).toInt().selfMask().rename('d');   // 'x100' assets store class * 100 + cover
   });
@@ -566,17 +670,19 @@ function renderThreatsTab(R) {
   MAS.TABS[T].clear();
   MAS.tabHead(T, 'Threats - fire and deforestation');
   if (!R.cfg.doThreats) { MAS.tabNote(T, 'Threat analysis is off (left panel, section 4b).'); return; }
-  if (!R.TH || !R.TH.fireSrc) { MAS.tabNote(T, 'Checking the MapBiomas Fire and Deforestation products for these countries...'); return; }
+  if (!R.TH || !R.TH.fireSrc) { MAS.tabNote(T, 'Checking the fire and deforestation products for these countries (MapBiomas first, global products elsewhere)...'); return; }
   if (!R.TH.done) MAS.tabNote(T, 'Still loading years in the background - this tab refreshes by itself.');
   var scopes = R.eooGeom ? ['EOO', 'AOO'] : ['AOO'];
   // ---- fire
-  var fk = MAS.card('Fire • burned area per year (MapBiomas Fire)');
-  if (!R.TH.fireSrc.length) fk.add(MAS.cardLabel('No MapBiomas Fire product for ' + R.allCountries.join(', ') + '.'));
+  var fk = MAS.card('Fire • burned area per year');
+  if (!R.TH.fireSrc.length) fk.add(MAS.cardLabel('No fire product for ' + R.allCountries.join(', ') + '.'));
   else {
     fk.add(MAS.cardLabel('Products: ' + R.TH.fireSrc.map(function (s) { return s.label + ' (' + s.years[0] + '-' + s.years[s.years.length - 1] + ')'; }).join('; ') +
       '\nCoverage: ' + scopes.map(function (s) { return s + ' ' + MAS.fmt(coveragePct(R, R.TH.fireSrc, s)) + '%'; }).join(' | ') +
       ' of the area lies in countries with fire data. AOO at ' + R.scaleAoo + ' m; EOO at ' + R.scaleC +
-      ' m (approximate for small burn scars - the export task in section 6 recomputes the EOO at ' + R.scaleX + ' m).'));
+      ' m (approximate for small burn scars - the export task in section 6 recomputes the EOO at ' + R.scaleX + ' m).' +
+      (fireFloorKm2(R) > MAS.MIN_EVID_KM2 ? '\nGlobal fire product at 500 m (~' + MAS.fmtHa(fireFloorKm2(R)) + ' per pixel): burns smaller than a pixel are missed ' +
+        'and areas come in steps of one pixel; MapBiomas Fire (30 m) is used wherever it exists.' : '')));
     scopes.forEach(function (s) {
       var F = R.TH.fire[s], ys = Object.keys(F).map(Number).sort(function (a, b) { return a - b; });
       if (!ys.length) return;
@@ -606,12 +712,15 @@ function renderThreatsTab(R) {
   }
   MAS.tabAdd(T, fk);
   // ---- deforestation / secondary vegetation
-  var dk = MAS.card('Deforestation and secondary vegetation (MapBiomas)');
-  if (!R.TH.defSrc.length) dk.add(MAS.cardLabel('No MapBiomas Deforestation product for ' + R.allCountries.join(', ') + '.'));
+  var dk = MAS.card('Deforestation and secondary vegetation');
+  if (!R.TH.defSrc.length) dk.add(MAS.cardLabel('No deforestation product for ' + R.allCountries.join(', ') + '.'));
   else {
     dk.add(MAS.cardLabel('Products: ' + R.TH.defSrc.map(function (s) { return s.label + ' (' + s.years[0] + '-' + s.years[s.years.length - 1] + ')'; }).join('; ') +
       '\nCoverage: ' + scopes.map(function (s) { return s + ' ' + MAS.fmt(coveragePct(R, R.TH.defSrc, s)) + '%'; }).join(' | ') +
-      ' of the area lies in countries with this product. AOO at ' + R.scaleAoo + ' m; EOO at ' + R.scaleC + ' m (approximate; export task at ' + R.scaleX + ' m).'));
+      ' of the area lies in countries with this product. AOO at ' + R.scaleAoo + ' m; EOO at ' + R.scaleC + ' m (approximate; export task at ' + R.scaleX + ' m).' +
+      (defIsGlobal(R) ? '\nOutside MapBiomas: JRC TMF in the humid tropics (undisturbed or degraded forest = primary, regrowth = secondary) and Hansen GFC elsewhere ' +
+        '(tree cover ≥ ' + MAS.GLOBAL_DEF.treeMin + '% in 2000 counted as "primary", loss as its clearing; it includes plantation harvest and fire, and has no regrowth). ' +
+        'Non-forest vegetation is not covered there.' : '')));
     scopes.forEach(function (s) {
       var D = R.TH.def[s], ys = Object.keys(D).map(Number).sort(function (a, b) { return a - b; });
       if (!ys.length) return;

@@ -39,9 +39,10 @@ exports.define = function (ns) {
 exports.run = function () {
   MAS.TABLE = {kind: null, columns: [], species: []};
   MAS.srcSelect.onChange(function (v) {
+    if (v !== MAS.SRC_ASSET && v !== MAS.SRC_PASTE) { loadExample(); return; }
+    clearExampleExclude();
     if (v === MAS.SRC_ASSET) { MAS.TABLE.kind = null; MAS.dataInfo.setValue('Paste the asset id above and press "Read asset columns".'); }
-    else if (v === MAS.SRC_PASTE) { MAS.TABLE.kind = null; MAS.dataInfo.setValue('Paste a CSV / TSV (with a header row) or a GeoJSON in the box above and press "Read pasted data".'); }
-    else loadExample();
+    else { MAS.TABLE.kind = null; MAS.dataInfo.setValue('Paste a CSV / TSV (with a header row) or a GeoJSON in the box above and press "Read pasted data".'); }
   });
   MAS.readBtn.onClick(readAsset);
   MAS.pasteBtn.onClick(readPasted);
@@ -129,13 +130,20 @@ function parseYear(v) {
   return m ? Number(m[1]) : NaN;
 }
 function setSpecies(list) { MAS.speciesSelect = makeSelect(MAS.holdSpecies, list, list[0], 'species'); }
+function clearExampleExclude() {   // the example's record ids mean nothing in the user's table
+  if (MAS.excludeBox.getValue() === MAS.EXAMPLE_EXCLUDE.join(', ')) MAS.excludeBox.setValue('');
+}
 function loadExample() {
   MAS.TABLE.kind = 'example';
   setColumns(MAS.EXAMPLE_COLUMNS, false);
   setSpecies(MAS.uniq(MAS.EXAMPLE_ROWS.map(function (r) { return r[0]; })));
-  MAS.dataInfo.setValue('Built-in example: ' + MAS.EXAMPLE_ROWS.length + ' rows - ' + MAS.EXAMPLE_NAME + '.');
+  MAS.dataInfo.setValue('Built-in example: ' + MAS.EXAMPLE_ROWS.length + ' rows - ' + MAS.EXAMPLE_NAME + '. Records as downloaded from GBIF: ' +
+    'records ' + MAS.EXAMPLE_EXCLUDE.join(', ') + ' (coordinates outside the declared country, GBIF flag) are proposed in "Exclude records"; ' +
+    'records at (0, 0) are dropped. Check the others in the Red List tab, section 8.');
+  if (!MAS.trim(MAS.excludeBox.getValue() || '')) MAS.excludeBox.setValue(MAS.EXAMPLE_EXCLUDE.join(', '));
 }
 function readAsset() {
+  clearExampleExclude();
   var id = MAS.trim(MAS.assetBox.getValue() || '').replace(/^['"]|['"]$/g, '');
   if (!id) { MAS.setStatus('Enter the asset id.', true); return; }
   if (!/^[^\s,;\t]+\/[^\s,;\t]+$/.test(id)) { MAS.setStatus('This does not look like an asset id (projects/<project>/assets/<name> or users/<user>/<name>).', true); return; }
@@ -212,7 +220,7 @@ function parsePasted(text) {
       var rec = rebuildRows(t);
       if (!rec) return {error: 'The line breaks were removed when pasting and the rows could not be rebuilt. ' +
         'Keep an "id" column first and the longitude/latitude columns with recognisable names, paste a GeoJSON, ' +
-        'or put " | " between records (e.g. species,lon,lat | Prepusa connata,-43.27,-22.42 | ...).'};
+        'or put " | " between records (e.g. species,lon,lat | Prepusa montana,-41.37,-13.00 | ...).'};
       return rec;
     }
   }
@@ -300,6 +308,7 @@ function uiLater(fn) {
   if (ui.util && ui.util.setTimeout) ui.util.setTimeout(run, 50); else run();
 }
 function readPasted() {
+  clearExampleExclude();
   var txt = MAS.trim(MAS.pasteBox.getValue() || ''), res;
   if (MAS.ASSET_ID_RE.test(txt)) {   // an asset id pasted in the wrong box: read it as an asset
     MAS.assetBox.setValue(txt);

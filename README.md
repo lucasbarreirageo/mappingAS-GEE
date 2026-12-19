@@ -2,7 +2,7 @@
 
 **Preliminary IUCN Red List assessments in Google Earth Engine**
 
-Version 2.3.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
+Version 2.4.0 · JavaScript (Earth Engine Code Editor / Earth Engine Apps) · Earth Engine version of the R package [mappingAS](https://github.com/lucasbarreirageo/mappingAS)
 
 mappingAS GEE turns a table of occurrence records into a documented, preliminary IUCN Red List assessment. It
 computes the range parameters of Criterion B, measures habitat loss and fragmentation from annual land-cover
@@ -44,7 +44,7 @@ are handled with the land-cover collection of each country.
    `https://code.earthengine.google.com/?accept_repo=users/paleomapas/mappingAS`
 2. Open `users/paleomapas/mappingAS:app.js` and press **Run**.
 3. Read the welcome screen, tick *I have read the instructions* and press **Start**, or **Try the example**
-   (*Prepusa hookeriana*, Gentianaceae, GBIF records).
+   (*Prepusa montana*, Gentianaceae, GBIF records; see *Built-in example* below).
 
 **As an Earth Engine App**: the public App link will be listed here once published. Apps work in any browser
 without an Earth Engine account, but cannot create export tasks (all results are delivered as download links).
@@ -83,7 +83,24 @@ Three ways to give the data:
   uploaded. If the browser removes line breaks, separate records with ` | `.
 * **Asset**: upload the CSV in *Assets → NEW → CSV file* and paste the asset id. For a published App, share the
   asset as *Anyone can read*.
-* **Built-in example**: *Prepusa connata* and *P. hookeriana* (GBIF).
+* **Built-in example** (*Example* in section 1 of the left panel; module `examples.js`): GBIF preserved specimens of
+  three Gentianaceae, records as downloaded, chosen to exercise the land-cover products:
+
+  | Species | Country | Records | Land cover used | GBIF download |
+  |---|---|---|---|---|
+  | *Prepusa montana* Mart. | Brazil (Chapada Diamantina) | 85 | MapBiomas | GBIF.org (19 December 2026) https://doi.org/10.15468/dl.wqrvff |
+  | *Centaurium erythraea* Rafn | Germany | 134 | GLC_FCS30D; MODIS fire, Hansen | GBIF.org (19 December 2026) https://doi.org/10.15468/dl.mud4ud |
+  | *Sebaea macrophylla* Gilg | South Africa | 100 | GLC_FCS30D; MODIS fire, Hansen | GBIF.org (19 December 2026) https://doi.org/10.15468/dl.235jqu |
+
+  To use it: choose *Example* in section 1, pick the species and press **Assess** (or *Try the example* on the welcome
+  screen, which runs *P. montana*). The records keep their GBIF problems on purpose, to show the record checks:
+  19 *P. montana* records at (0, 0) are dropped as invalid, and the 10 records whose coordinates fall outside the
+  declared country (GBIF flag *COUNTRY_COORDINATE_MISMATCH*; e.g. swapped or truncated coordinates) are put in
+  *Exclude records* when the example is loaded (ids 11, 15, 16, 18, 20, 184, 231, 240, 246, 279; clear the box to
+  see their effect). Check the rest in the Red List tab, section 8 (centroids, precision, sea, urban, dates).
+  Species names are the accepted names (GBIF *species*); the name on each specimen is in *verbatimScientificName*.
+  The downloads hold only records with the GBIF issue *GEODETIC_DATUM_ASSUMED_WGS84*, so they are a subset of
+  each species' GBIF records: an example, not an assessment.
 
 Points can also be added by clicking on the map or typing longitude/latitude or UTM coordinates (*Add points* tab).
 
@@ -101,10 +118,11 @@ protection → decision → summary.
 | **Time series** | Annual land-cover composition in the EOO and AOO, by country and inside/outside protected areas; trend of natural habitat. |
 | **Conversion** | Transitions between land-cover classes (what replaced natural habitat). |
 | **Habitat** | Area of habitat (AOH), fragmentation at 30 m (edge distance, patch size, isolation), pixel history (stable habitat, regrowth, accumulated loss, age of vegetation). |
-| **Threats** | Burned area and fire frequency (MapBiomas Fire); deforestation and secondary vegetation (MapBiomas). |
+| **Threats** | Burned area and fire frequency (MapBiomas Fire; MODIS/VIIRS elsewhere); deforestation and secondary vegetation (MapBiomas; JRC TMF and Hansen GFC elsewhere). |
 | **Climate** | TerraClimate series since 1958, climatic niche exposure, signal-to-noise, ENSO phases, climograph, last 24 months (ERA5-Land), CMIP6 projections. |
 | **Bioclimate model** | Species distribution model following Guidelines 12.1.12: variable screening, two techniques, evaluation, projections for Criterion A3. |
 | **Protected areas** | Records, EOO and AOO cells in protected areas (WDPA), by IUCN management category; list of protected areas. |
+| **PA context** | One or more protected areas and a ring of 5–100 km around each: land cover and conversion, fire, deforestation, fragmentation and climate inside vs around (section 4.6). Not a species assessment. |
 | **Red List** | Assessment settings, generation length, criteria A–E with plausible ranges, NT and DD rules, record checks, coded fields, narratives, checklist, documents. |
 | **Summary** | Overview of the assessment, HTML report and CSV. |
 | **Batch** | Many species in sequence (Quick, Full or Complete), with tables, charts and rasters for all species. |
@@ -191,6 +209,27 @@ touching protected areas, natural and anthropic cover inside them, and the list 
 IUCN management category (Ia–III strict, IV–VI sustainable use, not reported). Sources: WDPA polygons, with the
 mappingAS, Protected Planet or terrestrial-only filters.
 
+**PA context tab** (module `pa_context.js`): context of one or more protected areas, not a species assessment -
+useful when a species is known from one or a few protected areas (number of locations and continuing decline,
+Guidelines 4.6 and 4.11).
+
+1. *Choose the areas*: search the WDPA by name (any part, any case) or WDPA id; tick the areas found; or tick
+   *Select by clicking on the map*; or press *Areas with records of the current species* after assessing a species
+   with protected areas on.
+2. *Ring and analyses*: ring width 5–100 km (default 5 km); land cover is always computed; fire and deforestation,
+   fragmentation and climate can be switched off (fragmentation is the slowest part on large rings).
+3. Press *Analyse the selected areas*. Each area is analysed separately, with three zones: the area, the ring
+   outside protected areas and the ring inside other protected areas.
+
+Results per area: natural vegetation (% of natural + converted land) every year, change since the first year and
+the trend of the last 10 years; natural vegetation burned in the last 10 years (%/yr); primary vegetation cleared
+and secondary regrowth in the last 10 years; share of habitat within 90 m of converted land and of small patches
+(first and last year, at 30 m); TerraClimate maximum temperature, precipitation and water deficit since 1958
+(trend per decade and last 5 years vs 1991–2020); a yearly CSV. A comparison table lists all areas. Land cover
+follows the rule of a species run: MapBiomas wherever it maps the country, GLC_FCS30D beneath it elsewhere; fire
+and deforestation use MapBiomas, else the global products. Statistics are computed at a scale that keeps each
+area + ring under 4 million pixels (fragmentation at 30 m).
+
 ### 4.7 IUCN Red List tab
 
 * Criteria A–E with best estimates and plausible ranges; attitude to uncertainty (Guidelines 3.2); NT and DD
@@ -230,9 +269,10 @@ mappingAS, Protected Planet or terrestrial-only filters.
 | Data | Earth Engine id / source | Reference |
 |---|---|---|
 | Land cover (South America) | MapBiomas national collections (Brazil, Bolivia, Colombia, Ecuador, Peru, Venezuela, Paraguay, Argentina, Chile, Uruguay) and MapBiomas Amazonia (RAISG), `projects/mapbiomas-public/...`, `projects/mapbiomas-raisg/...` | Souza et al. 2020; MapBiomas Project |
-| Land cover (elsewhere) | Esri / Impact Observatory 10 m LULC, `projects/sat-io/open-datasets/landcover/ESRI_Global-LULC_10m_TS` | Karra et al. 2021 (CC BY 4.0) |
-| Fire | MapBiomas Fire collections | MapBiomas Project |
-| Deforestation and secondary vegetation | MapBiomas collections | MapBiomas Project |
+| Land cover (outside MapBiomas) | GLC_FCS30D 30 m, 1985–2022 (five-year maps before 2000), `projects/sat-io/open-datasets/GLC-FCS30D/annual` and `/five-years-map` | Zhang et al. 2024, ESSD 16: 1353 |
+| Land cover (option) | Esri / Impact Observatory 10 m LULC, 2017–, `projects/sat-io/open-datasets/landcover/ESRI_Global-LULC_10m_TS` | Karra et al. 2021 (CC BY 4.0) |
+| Fire | MapBiomas Fire collections; elsewhere `MODIS/061/MCD64A1` (500 m, 2001–) and `NASA/VIIRS/002/VNP64A1` for full years MODIS lacks | MapBiomas Project; Giglio et al. 2021 |
+| Deforestation and secondary vegetation | MapBiomas collections; elsewhere `projects/JRC/TMF/v1_2025/AnnualChanges` (humid tropics) and `UMD/hansen/global_forest_change_2025_v1_13` (tree cover ≥ 30% in 2000) | MapBiomas Project; Vancutsem et al. 2021; Hansen et al. 2013 |
 | Protected areas | `WCMC/WDPA/current/polygons` | UNEP-WCMC & IUCN, Protected Planet |
 | Country boundaries | `USDOS/LSIB_SIMPLE/2017` | US Department of State |
 | Sub-national units | `FAO/GAUL/2015/level1`, `level2` | FAO GAUL 2015 |
@@ -253,7 +293,9 @@ the Word documents and the report).
 
 ```
 app.js                 main script: loads the modules and starts the app (run this one)
-modules/config.js      defaults, built-in example, legends, land-cover products, IUCN reference tables
+modules/config.js      defaults, legends, land-cover products, IUCN reference tables
+modules/examples.js    built-in example (GBIF records of three species)
+modules/pa_context.js  PA context tab: protected areas and a 5-100 km ring around them
 modules/rangecalc.js   AOO, EOO, locations, subpopulations, Criterion B, trends
 modules/utils.js       formatting, palettes, tables, cards, small helpers
 modules/layout.js      left panel and tabbed results panel
@@ -339,8 +381,11 @@ species (or a sample of the table), the settings, the tab and the message shown.
   dispersal, fluctuations, threats not visible from space) must come from the assessor.
 * **Records**: results depend on the quality and coverage of the occurrence data; check the records before
   deciding (Red List tab, section 8).
-* **Land cover**: MapBiomas classes and years differ between countries; outside South America the Esri product
-  starts in 2017. Habitat loss is a proxy for population reduction only under the response chosen by the assessor.
+* **Land cover**: MapBiomas is always used where it exists; records outside its countries are covered by GLC_FCS30D
+  (beneath MapBiomas, and the period becomes the years both map, ending in 2022). GLC_FCS30D and Esri have no pasture
+  class (pasture is grassland, natural) and count plantations as forest or trees, so conversion to them is not seen.
+  The global fire product is 500 m (burns smaller than ~21 ha are missed; the fire evidence floor is one pixel), and
+  Hansen tree cover loss includes plantation harvest and has no regrowth after 2012. Habitat loss is a proxy for population reduction only under the response chosen by the assessor.
 * **Climate**: TerraClimate (~4 km) and GDDP (0.25°) may miss microclimates; niche limits from few cells are
   truncated and flagged.
 * **Bioclimate model**: AUC and TSS computed with background points rank models but are not absolute accuracies;
@@ -355,6 +400,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.4.0** | Global data outside MapBiomas, which stays the product wherever it exists. Land cover: records in countries without MapBiomas are covered by GLC_FCS30D (30 m, 1985–2022, 35 classes, Zhang et al. 2024) beneath MapBiomas, and the period becomes the years both map; Auto uses MapBiomas whenever a record falls in its countries and GLC_FCS30D alone otherwise (Esri 10 m stays as an option, now to 2025). Fire: MODIS MCD64A1 (VIIRS VNP64A1 for full years MODIS lacks) in countries without MapBiomas Fire; the fire evidence floor becomes one 500 m pixel there. Deforestation and secondary vegetation: JRC Tropical Moist Forests (undisturbed or degraded = primary, regrowth = secondary) and Hansen GFC tree cover loss outside the TMF footprint, recoded to the MapBiomas classes. New habitat, threat and AOH-preset mappings for the GLC_FCS30D classes; references added to the data sources. New built-in example (module `examples.js`): GBIF specimens of *Prepusa montana* (Brazil, MapBiomas), *Centaurium erythraea* (Germany) and *Sebaea macrophylla* (South Africa), with the records flagged by GBIF as outside the declared country proposed for exclusion. New *PA context* tab (module `pa_context.js`): one or more protected areas (WDPA search by name or id, map click, or the areas with records of the current species) and a 5–100 km ring around each, with land cover and conversion, fire, deforestation, fragmentation and climate inside vs around. |
 | **2.3.0** | Criterion B under uncertainty (Guidelines 3.2.4). Continuing decline (b) is now also *inferred* from the evidence: primary vegetation cleared (MapBiomas Deforestation and Secondary Vegetation) or converted land grown inside the occupied cells by ≥ 1 ha in the last 10 years (Guidelines 4.6); AOH change, edge increase and fire are shown as supporting evidence. An inferred decline is never ticked by itself: it sets the highest plausible category, which the precautionary attitude adopts (option in the Red List tab, section 6). Locations are also counted from the dominant threat in each occupied cell (converted class ≥ 5%, strict PAs apart, cells closer than the location grid joined; Guidelines 4.11); with the run's count they give a plausible range, unbounded when more than half of the cells have no threat (option a). D2 is flagged as plausible but never ticked (Guidelines 8). Fixes: WDPA ids read from WDPAID, SITE_ID or the name (the one-location-per-PA method counted every record as outside PAs); threats without any occupied cell ≥ 5% and fire below 1 ha are no longer suggested; no "NA%" severity; warnings for undated records and for records in land already converted in the first year; EOO below 100 km² shown with one decimal. |
 | **2.2.1** | Word export fixed for the Time series and Summary tabs (error "Widgets can only be added to one panel at a time" when the tab was drawn again during the export). The tables of annual land cover and of transitions by country and protection are built in the browser from the results already loaded, so their CSV links and the Word export no longer wait for a new server computation; a server table that does not answer in 90 s is left out of the Word file and keeps its CSV link in the tab. |
 | **2.2.0** | Bioclimate model (Criterion A3): the reduction is measured from the present (window centred on the assessment year) to the future, as the Guidelines require (before: from 1995–2014); only suitability at or above the threshold is summed (Guidelines 12.1.9); GCM changes use every day of every year, computed on the GCM grid and interpolated once (before: two days per month in alternate years); the no-dispersal and limited-dispersal masks start from the cells suitable at present. |
@@ -366,7 +412,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 ## 11. How to cite
 
-Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.3.0.
+Barreira, L. (2026). *mappingAS: preliminary IUCN Red List assessments in Google Earth Engine*. Version 2.4.0.
 https://github.com/lucasbarreirageo/mappingAS-GEE
 
 Please also cite the R package mappingAS (https://github.com/lucasbarreirageo/mappingAS), the IUCN documents

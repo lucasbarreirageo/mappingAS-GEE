@@ -113,7 +113,8 @@ function welcomePanel() {
     'following the IUCN Red List Categories and Criteria 3.1 and the Guidelines.', {fontSize: '14px', color: '#333', margin: '2px 8px', whiteSpace: 'pre-wrap'}));
   P.add(wl('What you need', MAS.W.h));
   P.add(wl('• A table of occurrence records: species name, longitude and latitude in decimal degrees (WGS84). Country and year/date are optional but recommended.\n' +
-    '• Paste it (CSV, TSV or GeoJSON) or read it from an Earth Engine asset shared as "Anyone can read". A built-in example is available.'));
+    '• Paste it (CSV, TSV or GeoJSON) or read it from an Earth Engine asset shared as "Anyone can read". A built-in example is available: ' +
+    'GBIF specimens of Prepusa montana (Brazil, MapBiomas), Centaurium erythraea (Germany) and Sebaea macrophylla (South Africa) (global products).'));
   P.add(wl('Step by step', MAS.W.h));
   var flow = ui.Panel(null, ui.Panel.Layout.flow('horizontal', true));
   MAS.STEPS.forEach(function (s, i) {
@@ -142,7 +143,7 @@ function welcomePanel() {
   P.add(wl('How to cite', MAS.W.h));
   P.add(wl(MAS.APP_CITE + '\n' + MAS.DATA_CITES.join('\n') + '\nQuestions and bug reports: ' + MAS.APP_CONTACT));
   var start = ui.Button({label: 'Start', disabled: true, style: {fontWeight: 'bold'}, onClick: function () { enterApp(false); }});
-  var demo = ui.Button({label: 'Try the example (Prepusa hookeriana)', disabled: true, onClick: function () { enterApp(true); }});
+  var demo = ui.Button({label: 'Try the example (Prepusa montana)', disabled: true, onClick: function () { enterApp(true); }});
   var ok = ui.Checkbox({label: 'I have read the instructions and understand that the results are a preliminary assessment.',
     style: {fontSize: '13px', fontWeight: 'bold', margin: '16px 8px 4px 8px'},
     onChange: function (v) { start.setDisabled(!v); demo.setDisabled(!v); }});
@@ -168,8 +169,8 @@ function enterApp(example) {
     if (!example) return;
     MAS.uiLater(function () {
       if (MAS.TABLE.kind !== 'example') MAS.loadExample();
-      if (MAS.speciesSelect) MAS.speciesSelect.setValue('Prepusa hookeriana Gardner');
-      MAS.setStatus('Running the built-in example (Prepusa hookeriana)...');
+      if (MAS.speciesSelect) MAS.speciesSelect.setValue(MAS.EXAMPLE_SPECIES);
+      MAS.setStatus('Running the built-in example (' + MAS.EXAMPLE_SPECIES + '); the other example species are in the species list.');
       MAS.startRun();
     });
   });

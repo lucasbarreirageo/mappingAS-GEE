@@ -352,9 +352,9 @@ function threatCoding(R) {
   ['EOO', 'AOO'].forEach(function (s) {
     if (out.some(function (x) { return x.code === '7.1.1'; })) return;
     var f = R.TH && R.TH.done ? MAS.fireStats(R, s) : null;
-    if (f && f.natBurned10 >= MAS.MIN_EVID_KM2) out.push({code: '7.1.1', name: MAS.THREAT['7.1.1'][0], v4: MAS.THREAT['7.1'][1], timing: 'Ongoing', scope: 'Unknown',
+    if (f && f.natBurned10 >= MAS.fireFloorKm2(R)) out.push({code: '7.1.1', name: MAS.THREAT['7.1.1'][0], v4: MAS.THREAT['7.1'][1], timing: 'Ongoing', scope: 'Unknown',
       severity: 'Unknown', stresses: ['1.2', '2.1'], evidence: s + ': ' + MAS.fmtHa(f.natBurned10) + ' of natural vegetation burned in the last 10 years (' +
-        MAS.fmt(f.pctHabitatPerYear, 2) + '%/yr; MapBiomas Fire)', basis: 'MapBiomas Fire'});
+        MAS.fmt(f.pctHabitatPerYear, 2) + '%/yr; ' + MAS.thematicNames(R.TH.fireSrc) + ')', basis: MAS.thematicNames(R.TH.fireSrc)});
   });
   out = out.concat(MAS.nicheThreats(R));   // climate threats only from exposure beyond the species' own niche limits
   if (R.SDM && R.SDM.done && R.SDM.redBest >= 1) out.push({code: '11.1', name: MAS.THREAT['11.1'][0], v4: MAS.THREAT['11.1'][1], timing: 'Future', scope: 'Unknown',
@@ -498,7 +498,8 @@ function narratives(R) {
   return {range: range, population: population, habitat: habitat, threats: threats, conservation: cons, useTrade: use, rationale: rationale};
 }
 function dataSources(R) {
-  var out = ['Occurrence records: ' + (R.cfg.kind === 'asset' ? R.cfg.assetId : R.cfg.kind === 'pasted' ? 'table supplied by the assessor' : MAS.EXAMPLE_NAME) + '.',
+  var out = ['Occurrence records: ' + (R.cfg.kind === 'asset' ? R.cfg.assetId : R.cfg.kind === 'pasted' ? 'table supplied by the assessor' :
+    MAS.EXAMPLE_NAME + '. ' + MAS.EXAMPLE_CITATION.filter(function (c) { return c.indexOf(R.cfg.species) >= 0; }).join('; ')) + '.',
     'Land cover: ' + R.order.map(function (s) { return s.label + ' (' + s.id + ')'; }).join('; ') + '.',
     'Protected areas: UNEP-WCMC & IUCN, World Database on Protected Areas (WCMC/WDPA/current).',
     'Country boundaries: US Department of State, LSIB simplified 2017. Sub-national units: FAO GAUL 2015.',
@@ -510,6 +511,13 @@ function dataSources(R) {
     'IUCN Standards and Petitions Committee. Guidelines for Using the IUCN Red List Categories and Criteria (current version).',
     'IUCN. 2013. Documentation standards and consistency checks for IUCN Red List assessments and species accounts. Version 2.',
     'Brooks, T.M. et al. 2019. Measuring terrestrial Area of Habitat (AOH) and its utility for the IUCN Red List. Trends in Ecology & Evolution 34: 977-986.'];
-  if (R.cfg.doThreats) out.splice(2, 0, 'Fire and deforestation: MapBiomas Fire and MapBiomas Deforestation and Secondary Vegetation collections.');
+  if (R.cfg.doThreats) out.splice(2, 0, 'Fire and deforestation: ' + (R.TH && R.TH.fireSrc ? MAS.thematicNames(R.TH.fireSrc.concat(R.TH.defSrc || [])) :
+    'MapBiomas Fire and Deforestation and Secondary Vegetation, global products elsewhere') + '.');
+  var used = JSON.stringify((R.order || []).map(function (s) { return s.key; }).concat(R.TH && R.TH.fireSrc ? R.TH.fireSrc.concat(R.TH.defSrc || []).map(function (s) { return s.id; }) : []));
+  if (used.indexOf('glc') >= 0) out.push('Zhang, X., Zhao, T., Xu, H., Liu, W., Wang, J., Chen, X. & Liu, L. 2024. GLC_FCS30D: the first global 30 m land-cover dynamics monitoring product with a fine classification system for the period from 1985 to 2022. Earth System Science Data 16: 1353-1381.');
+  if (used.indexOf('MCD64A1') >= 0) out.push('Giglio, L., Justice, C., Boschetti, L. & Roy, D. 2021. MODIS/Terra+Aqua Burned Area Monthly L3 Global 500m SIN Grid V061. NASA LP DAAC. doi:10.5067/MODIS/MCD64A1.061.');
+  if (used.indexOf('VNP64A1') >= 0) out.push('NASA LP DAAC. VIIRS/NPP Burned Area Monthly L4 Global 500m SIN Grid V002 (VNP64A1).');
+  if (used.indexOf('TMF') >= 0) out.push('Vancutsem, C. et al. 2021. Long-term (1990-2019) monitoring of forest cover changes in the humid tropics. Science Advances 7: eabe1603.');
+  if (used.indexOf('hansen') >= 0) out.push('Hansen, M.C. et al. 2013. High-resolution global maps of 21st-century forest-cover change. Science 342: 850-853.');
   return out;
 }

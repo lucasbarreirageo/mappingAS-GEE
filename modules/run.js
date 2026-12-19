@@ -44,6 +44,11 @@ exports.define = function (ns) {
   MAS.resolveMB = resolveMB;
   MAS.stepMapBiomas = stepMapBiomas;
   MAS.stepEsri = stepEsri;
+  MAS.resolveGLC = resolveGLC;
+  MAS.stepGLC = stepGLC;
+  MAS.chooseProduct = chooseProduct;
+  MAS.countriesOutsideMB = countriesOutsideMB;
+  MAS.periodYears = periodYears;
   MAS.stepImages = stepImages;
   MAS.seriesYears = seriesYears;
   MAS.drawMap = drawMap;
@@ -313,8 +318,7 @@ function stepRange(R) {
   });
   var tmp = ee.FeatureCollection(R.aoo.cells.map(function (c) { return ee.Feature(ee.Geometry.Polygon([c.ring], null, false)); }));
   R.studyGeom = R.eooGeom || tmp.geometry().bounds();
-  var inSA = recs.filter(function (r) { return r.lon >= -82 && r.lon <= -34 && r.lat >= -56 && r.lat <= 13; }).length;
-  R.productKey = cfg.product === 'AUTO' ? (inSA / recs.length >= 0.5 ? 'MAPBIOMAS' : 'ESRI') : cfg.product;
+  R.productKey = chooseProduct(recs, cfg.product);
   MAS.progSet('range', 'ok', 'EOO ' + MAS.fmtKm2(R.eooKm2) + ', AOO ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km², ' + R.loc.n +
     ' locations, ' + R.subpop.n + ' subpopulations');
   MAS.progSet('product', 'run');
@@ -327,8 +331,51 @@ function stepRange(R) {
       .concat(R.recs.map(function (r) { return r.coordC; }).filter(function (c) { return c !== ''; }))).sort();
     R.cidx = {}; R.cname = {0: 'Outside listed countries'};
     R.allCountries.forEach(function (c, i) { R.cidx[c] = i + 1; R.cname[i + 1] = c; });
-    if (R.productKey === 'ESRI') stepEsri(R); else stepMapBiomas(R);
+    if (R.productKey === 'ESRI') stepEsri(R); else if (R.productKey === 'GLC') stepGLC(R); else stepMapBiomas(R);
   });
+}
+// ---- land-cover product of the run. AUTO: MapBiomas whenever a record falls in a country it maps (MapBiomas is always the
+//      product there); records in other countries are covered by GLC_FCS30D beneath it; GLC_FCS30D alone if no record does.
+function chooseProduct(recs, product) {
+  if (product !== 'AUTO') return product;
+  return recs.some(function (r) { return sourceKeyFor(r.country) !== null; }) ? 'MAPBIOMAS' : 'GLC';
+}
+function countriesOutsideMB(recs) {
+  return MAS.uniq(recs.filter(function (r) { return r.country && r.country !== 'No country' && sourceKeyFor(r.country) === null; }).map(function (r) { return r.country; })).sort();
+}
+// GLC_FCS30D source (resolved once per session): years from the band counts of the five-year and annual collections
+function resolveGLC(cb, warn) {
+  if (MAS.GLC_SRC !== undefined) { cb(MAS.GLC_SRC); return; }
+  var an = ee.ImageCollection(MAS.GLC_ID.annual), fv = ee.ImageCollection(MAS.GLC_ID.five);
+  ee.List([an.first().bandNames().size(), fv.first().bandNames().size()]).evaluate(function (n, err) {
+    if (err || !n || !(n[0] > 0)) { if (warn) warn('GLC_FCS30D unavailable' + (err ? ': ' + err : '')); MAS.GLC_SRC = null; cb(null); return; }
+    var idx = {}, yrs = [], am = an.mosaic(), fm = fv.mosaic();
+    for (var j = 0; j < n[0]; j++) idx[2000 + j] = [am, j];
+    for (var i = 0; i < Math.min(n[1] || 0, 3); i++) if (!idx[1985 + 5 * i]) idx[1985 + 5 * i] = [fm, i];
+    for (var y in idx) if (idx.hasOwnProperty(y)) yrs.push(Number(y));
+    yrs.sort(function (a, b) { return a - b; });
+    MAS.GLC_SRC = {key: 'glc', label: 'GLC_FCS30D global 30 m (Zhang et al. 2024)', id: MAS.GLC_ID.annual + ' + five-years-map', years: yrs,
+      fallback: false, nativeScale: 30, image: function (yy) {
+        var k = idx[yy];
+        return k[0].select(k[1]).remap(MAS.GLC_RAW, MAS.GLC_CODES).toInt16().rename('lulc');   // fill value 0 and unknown codes masked
+      }};
+    cb(MAS.GLC_SRC);
+  });
+}
+// years of the run: the union of the products' years inside their common span; only years every product maps when GLC_FCS30D
+// fills areas beneath MapBiomas (its five-year steps before 2000 would otherwise leave those areas blank in some years)
+function periodYears(order, cfg) {
+  var common = order[0].years.slice(), union = [];
+  order.forEach(function (s) {
+    common = common.filter(function (y) { return s.years.indexOf(y) >= 0; });
+    union = MAS.uniq(union.concat(s.years));
+  });
+  union.sort(function (a, b) { return a - b; });
+  if (!common.length) common = union;
+  var ys = isFinite(cfg.startYear) ? cfg.startYear : common[0];
+  var ye = isFinite(cfg.endYear) ? cfg.endYear : common[common.length - 1];
+  var gap = order.some(function (s) { return s.gapFill; });
+  return {common: common, years: (gap ? common : union).filter(function (y) { return y >= ys && y <= ye; })};
 }
 // ---- step 4a: MapBiomas collections (ids tried in order, asynchronously)
 function sourceKeyFor(c) {
@@ -369,9 +416,26 @@ function stepMapBiomas(R) {
       var nat = keys.filter(function (k) { return k !== 'amazon' && found[k]; }).map(function (k) { return found[k]; });
       var am = found.amazon ? [found.amazon] : [];
       R.order = R.cfg.strategy === 'REGIONAL_FIRST' ? nat.concat(am) : am.concat(nat);
-      if (!R.order.length) { failStep('product', 'No MapBiomas collection available for this area. Try Sentinel-2.'); return; }
       R.productLabel = 'MapBiomas (' + (R.cfg.strategy === 'NATIONAL_FIRST' ? 'national collections first' : 'Amazonia first') + ')';
-      stepImages(R);
+      var out = countriesOutsideMB(R.recs);
+      if (!out.length) {
+        if (!R.order.length) { failStep('product', 'No MapBiomas collection available for this area. Try GLC_FCS30D or Sentinel-2.'); return; }
+        stepImages(R);
+        return;
+      }
+      resolveGLC(function (g) {
+        if (MAS.stale(R)) return;
+        if (g) {   // beneath MapBiomas (first in the mosaic): used only where no MapBiomas collection maps the pixel
+          var gf = {}; for (var k in g) if (g.hasOwnProperty(k)) gf[k] = g[k];
+          gf.gapFill = true; gf.label = g.label + ' - records outside MapBiomas (' + out.join(', ') + ')';
+          R.order = [gf].concat(R.order);
+          R.productLabel += ' + GLC_FCS30D outside it';
+          R.warnings.push('Records in ' + out.join(', ') + ' have no MapBiomas collection: GLC_FCS30D maps those areas, beneath MapBiomas, ' +
+            'and the period is limited to the years both products map. ' + MAS.GLC_NOTE);
+        } else R.warnings.push('Records in ' + out.join(', ') + ' have no MapBiomas collection and GLC_FCS30D is unavailable: those areas have no land cover.');
+        if (!R.order.length) { failStep('product', 'No land-cover product available for this area.'); return; }
+        stepImages(R);
+      }, function (w) { R.warnings.push(w); });
       return;
     }
     resolveMB(keys[i], function (s) { if (s) found[keys[i]] = s; next(i + 1); }, function (w) { R.warnings.push(w); });
@@ -397,20 +461,24 @@ function stepEsri(R) {
     stepImages(R);
   });
 }
+// ---- step 4c: GLC_FCS30D global 30 m (records outside MapBiomas, or chosen)
+function stepGLC(R) {
+  R.noProduct = [];
+  resolveGLC(function (g) {
+    if (MAS.stale(R)) return;
+    if (!g) { failStep('product', 'GLC_FCS30D is unavailable. Try Sentinel-2 / Esri.'); return; }
+    R.order = [g];
+    R.productLabel = 'GLC_FCS30D global 30 m';
+    R.warnings.push(MAS.GLC_NOTE);
+    stepImages(R);
+  }, function (w) { R.warnings.push(w); });
+}
 // ---- step 5: period, images, map and statistics
 function stepImages(R) {
   var cfg = R.cfg;
-  var common = R.order[0].years.slice(), union = [];
-  R.order.forEach(function (s) {
-    common = common.filter(function (y) { return s.years.indexOf(y) >= 0; });
-    union = MAS.uniq(union.concat(s.years));
-  });
-  union.sort(function (a, b) { return a - b; });
-  if (!common.length) common = union;
-  R.common = common;
-  var ys = isFinite(cfg.startYear) ? cfg.startYear : common[0];
-  var ye = isFinite(cfg.endYear) ? cfg.endYear : common[common.length - 1];
-  R.years = union.filter(function (y) { return y >= ys && y <= ye; });
+  var py = periodYears(R.order, cfg);
+  R.common = py.common;
+  R.years = py.years;
   if (!R.years.length) { failStep('product', 'No land-cover data in this period.'); return; }
   MAS.progSet('product', 'ok', R.productLabel + ', ' + R.years[0] + '-' + R.years[R.years.length - 1]);
   R.y0 = R.years[0]; R.y1 = R.years[R.years.length - 1];

@@ -47,7 +47,7 @@ exports.run = function () {
   MAS.controls.add(ui.Label('1. Occurrence data', MAS.S.h));
   MAS.SRC_PASTE = 'Paste CSV / GeoJSON (no asset)';
   MAS.SRC_ASSET = 'Asset table (CSV)';
-  var SRC_EXAMPLE = 'Example: Prepusa connata, P. hookeriana';
+  var SRC_EXAMPLE = 'Example: Prepusa montana (BR), Centaurium erythraea (DE), Sebaea macrophylla (ZA)';
   MAS.srcSelect = ui.Select({items: [MAS.SRC_PASTE, MAS.SRC_ASSET, SRC_EXAMPLE], value: MAS.DEFAULTS.asset ? MAS.SRC_ASSET : SRC_EXAMPLE, style: MAS.S.stretch});
   MAS.pasteBox = ui.Textbox({placeholder: 'Paste the table here: CSV / TSV copied from Excel (header in the first row) or a GeoJSON', style: MAS.S.stretch});
   MAS.pasteBtn = ui.Button({label: 'Read pasted data', style: MAS.S.stretch});
@@ -76,8 +76,9 @@ exports.run = function () {
     .forEach(function (w) { MAS.controls.add(w); });
   MAS.controls.add(ui.Label('2. Land cover', MAS.S.h));
   MAS.productSel = ui.Select({items: [
-    {label: 'Auto (MapBiomas in South America, Sentinel-2 elsewhere)', value: 'AUTO'},
-    {label: 'MapBiomas (each country its own collection)', value: 'MAPBIOMAS'},
+    {label: 'Auto (MapBiomas where it exists, GLC_FCS30D outside it)', value: 'AUTO'},
+    {label: 'MapBiomas (each country its own collection; GLC_FCS30D for records outside them)', value: 'MAPBIOMAS'},
+    {label: 'GLC_FCS30D global 30 m (1985-2022)', value: 'GLC'},
     {label: 'Sentinel-2 / Esri global 10 m (2017 onwards)', value: 'ESRI'}], value: MAS.DEFAULTS.product, style: MAS.S.stretch});
   MAS.strategySel = ui.Select({items: [
     {label: 'MapBiomas: national collections first (Amazonia only where missing)', value: 'NATIONAL_FIRST'},
@@ -116,7 +117,7 @@ exports.run = function () {
   MAS.habChk = ui.Checkbox({label: 'Habitat: fragmentation in the AOO and habitat history', value: true});
   MAS.patchSel = ui.Select({items: ['3', '5', '10', '25', '50', '75'], value: '10', style: MAS.S.stretch});
   MAS.isoBox = ui.Textbox({placeholder: 'isolation distance (m)', value: '1000', style: MAS.S.stretch});
-  MAS.threatChk = ui.Checkbox({label: 'Threats: MapBiomas Fire and Deforestation (where available)', value: true});
+  MAS.threatChk = ui.Checkbox({label: 'Threats: fire and deforestation (MapBiomas; global products elsewhere)', value: true});
   [ui.Label('Generation length (years). Criterion A window = max(10 years, 3 generations), ending in the last year. A calculator (Guidelines 4.4) is in the Red List tab.', MAS.S.small), MAS.genLenBox,
    MAS.habChk, ui.Label('Small patch (ha) and isolation distance (m) for the severe-fragmentation test', MAS.S.small), MAS.patchSel, MAS.isoBox, MAS.threatChk]
     .forEach(function (w) { MAS.controls.add(w); });
@@ -168,7 +169,7 @@ exports.run = function () {
    ui.Label('Export tasks only work in the Code Editor; in the App use the download links.', MAS.S.small)]
     .forEach(function (w) { MAS.controls.add(w); });
   // ---- tabs
-  MAS.TAB_NAMES = ['Map', 'Add points', 'Time series', 'Conversion', 'Habitat', 'Threats', 'Climate', 'Bioclimate model', 'Protected areas', 'Red List', 'Summary', 'Batch'];
+  MAS.TAB_NAMES = ['Map', 'Add points', 'Time series', 'Conversion', 'Habitat', 'Threats', 'Climate', 'Bioclimate model', 'Protected areas', 'PA context', 'Red List', 'Summary', 'Batch'];
   MAS.TABS = {};
   MAS.tabButtons = {};
   var tabBar = ui.Panel({layout: ui.Panel.Layout.flow('horizontal', true)});

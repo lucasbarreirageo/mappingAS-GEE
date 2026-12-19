@@ -47,7 +47,7 @@ function rasterProducts(R) {
   // fixed list (the panel is never rebuilt); products that depend on a background step are checked on click
   p.push(['hist', 'Habitat history ' + R.y0 + '-' + R.y1 + ' (status, age class, number of changes)'],
     ['frag', 'Fragmentation, AOO only (edge class, patch class, small-isolated) - one year'],
-    ['fire_freq', 'Fire frequency and last year burned (MapBiomas Fire)'],
+    ['fire_freq', 'Fire frequency and last year burned (MapBiomas Fire; MODIS elsewhere)'],
     ['def_year', 'Year of deforestation of primary vegetation (MapBiomas)'],
     ['clim', 'Climate change (ΔTmax °C, Δprecipitation %, TerraClimate)']);
   p.push(['norm_pr', 'Climate normals 1991-2020: precipitation (12 months + annual, mm)'],
@@ -62,8 +62,8 @@ function rasterNotReady(R, key) {
   if (key === 'fire_freq' || key === 'def_year') {
     if (!R.cfg.doThreats) return 'Turn on "Threats" (left panel, 4b) and run again.';
     if (!R.TH || !R.TH.fireSrc) return 'The threat products are still being checked - try again when the progress panel finishes.';
-    if (key === 'fire_freq' && !R.TH.fireSrc.length) return 'No MapBiomas Fire product for ' + R.allCountries.join(', ') + '.';
-    if (key === 'def_year' && !R.TH.defSrc.length) return 'No MapBiomas Deforestation product for ' + R.allCountries.join(', ') + '.';
+    if (key === 'fire_freq' && !R.TH.fireSrc.length) return 'No fire product for ' + R.allCountries.join(', ') + '.';
+    if (key === 'def_year' && !R.TH.defSrc.length) return 'No deforestation product for ' + R.allCountries.join(', ') + '.';
   }
   if (key === 'clim' && !(R.CL && R.CL.years)) return R.cfg.doClimate ? 'Climate is still loading - try again in a moment.' : 'Turn on "Climate" (left panel, 4c) and run again.';
   return null;
@@ -101,7 +101,7 @@ function rasterSpec(R, key, y) {
     var freq = ee.ImageCollection(fy.map(function (yy) { return MAS.fireImage(R.TH.fireSrc, yy).unmask(0).toUint16(); })).sum();
     var last = ee.ImageCollection(fy.map(function (yy) { return MAS.fireImage(R.TH.fireSrc, yy).unmask(0).multiply(yy).toUint16(); })).max();
     return {img: ee.Image.cat([freq.rename('times_burned'), last.rename('last_year_burned')]).updateMask(MAS.countryMask(R, R.TH.fireSrc)).unmask(65535).toUint16(),
-      native: 30, bytes: 2, nb: 2, nodata: 65535, legend: [[0, 'never burned / year 0 = never'], [65535, 'no data (country without MapBiomas Fire)']],
+      native: 30, bytes: 2, nb: 2, nodata: 65535, legend: [[0, 'never burned / year 0 = never'], [65535, 'no data (country without a fire product)']],
       note: 'fire years ' + fy[0] + '-' + fy[fy.length - 1]};
   }
   if (key === 'def_year') {

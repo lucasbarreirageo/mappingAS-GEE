@@ -36,7 +36,7 @@ exports.define = function (ns) {
 };
 
 exports.run = function () {
-  MAS.APP_VERSION = 'mappingAS GEE 2.3.0';
+  MAS.APP_VERSION = 'mappingAS GEE 2.4.0';
   MAS.GROUP_COLORS = {natural: '#1f8d49', anthropic: '#ffd966', water: '#2532e4', other: '#d4271e'};
 };
 
@@ -325,7 +325,7 @@ function buildReport(R) {
     });
     var tl = MAS.threatLines(R);
     if (tl.length) h += '<ul>' + tl.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
-    if (!h) h = '<p>No MapBiomas Fire or Deforestation product for ' + esc(R.allCountries.join(', ')) + '.</p>';
+    if (!h) h = '<p>No fire or deforestation product for ' + esc(R.allCountries.join(', ')) + '.</p>';
     return h;
   }));
   parts.push(safeSection('clim', 'Climate', function () {

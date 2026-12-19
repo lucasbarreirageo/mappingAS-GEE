@@ -335,8 +335,10 @@ function declineEvidence(R) {
     if (!(R.TH && R.TH.done)) pend.push('deforestation (Threats)');
     else ['AOO', 'EOO'].forEach(function (s) {
       var d = MAS.defStats(R, s);
-      if (d && d.defPrim10 >= fl) add(true, s + ': ' + MAS.fmtHa(d.defPrim10) + ' of primary vegetation cleared in the last 10 years (' + MAS.fmt(d.pctPrim10, 2) +
-        '% of it; secondary regrowth ' + MAS.fmtHa(d.regrow10) + ', MapBiomas Deforestation)');
+      var gl = MAS.defIsGlobal(R);
+      if (d && d.defPrim10 >= fl) add(true, s + ': ' + MAS.fmtHa(d.defPrim10) + (gl ? ' of primary vegetation, primary forest (TMF) or tree cover (Hansen GFC; ' +
+        'includes plantation harvest - check)' : ' of primary vegetation') + ' cleared in the last 10 years (' + MAS.fmt(d.pctPrim10, 2) +
+        '% of it; secondary regrowth ' + MAS.fmtHa(d.regrow10) + '; ' + MAS.thematicNames(R.TH.defSrc) + ')');
     });
   }
   // converted land expanding inside occupied cells
@@ -354,7 +356,7 @@ function declineEvidence(R) {
   if (f0 && f1 && f0.total && f1.total && f1.edge90Pct - f0.edge90Pct >= 1)
     add(false, 'habitat within 90 m of converted land ' + MAS.fmt(f0.edge90Pct) + '% (' + R.y0 + ') -> ' + MAS.fmt(f1.edge90Pct) + '% (' + R.year + ')');
   var fi = R.TH && R.TH.done ? MAS.fireStats(R, 'AOO') : null;
-  if (fi && fi.natBurned10 >= fl) add(false, 'AOO: ' + MAS.fmtHa(fi.natBurned10) + ' of natural vegetation burned in the last 10 years');
+  if (fi && fi.natBurned10 >= MAS.fireFloorKm2(R)) add(false, 'AOO: ' + MAS.fmtHa(fi.natBurned10) + ' of natural vegetation burned in the last 10 years');
   var strong = ev.some(function (e) { return e.strong; });
   return {state: R.declineInferred ? 'OBSERVED' : strong ? 'INFERRED' : 'NONE', items: ev, pending: pend};
 }

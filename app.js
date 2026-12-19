@@ -1,5 +1,5 @@
 /******************************************************************************
- * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.3.0 (main script)
+ * mappingAS for Google Earth Engine  |  Earth Engine App  |  version 2.4.0 (main script)
  * EOO / AOO, locations, land-use/land-cover (MapBiomas or Sentinel-2/Esri),
  * time series, protected areas (WDPA) and IUCN Criterion B assessment, for
  * species occurring in one or several countries.
@@ -26,7 +26,8 @@
  * isolation of small patches - evidence for 'severely fragmented') and pixel history in the
  * EOO/AOO (stable natural habitat, regrowth, accumulated loss, age of vegetation, changes).
  * Threats tab: MapBiomas Fire (annual burned area, frequency) and MapBiomas Deforestation and
- * Secondary Vegetation, per country where the products exist.
+ * Secondary Vegetation, per country where the products exist; elsewhere MODIS/VIIRS burned area,
+ * JRC Tropical Moist Forests and Hansen Global Forest Change.
  * Climate tab: TerraClimate 1958- (Tmax, Tmin, precipitation, water deficit, PDSI, VPD, AET, hot and
  * dry months), climate-stress flags, anomalies coloured by ENSO phase (NOAA ONI), climograph,
  * last 24 months from ERA5-Land and NEX-GDDP-CMIP6 projections (SSP2-4.5, SSP5-8.5).
@@ -66,7 +67,8 @@
  *     needed. If the browser removes the line breaks, separate records with " | ".
  *   - Asset: upload the CSV in Assets > NEW > CSV file (.csv) and paste the asset
  *     id. For a published App, share the asset as "Anyone can read".
- *   - Built-in example: Prepusa connata and P. hookeriana (GBIF, TESTE2.geojson).
+ *   - Built-in example (module examples.js): GBIF preserved specimens of Prepusa montana (Brazil, MapBiomas),
+ *     Centaurium erythraea (Germany) and Sebaea macrophylla (South Africa) - both outside MapBiomas.
  *
  * USE
  *   Code Editor: open this script (app.js) and press Run (the panels appear).
@@ -110,6 +112,13 @@
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.4.0  outside MapBiomas: GLC_FCS30D land cover (30 m, 1985-2022) for records in countries without
+ *          MapBiomas (beneath it, which stays the product wherever it exists); MODIS MCD64A1 / VIIRS VNP64A1
+ *          burned area, JRC TMF and Hansen GFC for fire and deforestation where MapBiomas has none (fire
+ *          evidence floor = one 500 m pixel). Auto chooses MapBiomas whenever a record is in its countries.
+ *          New built-in example (examples.js): GBIF specimens of Prepusa montana, Centaurium erythraea, Sebaea macrophylla.
+ *          New PA context tab (pa_context.js): protected areas and a 5-100 km ring - land cover, fire, deforestation,
+ *          fragmentation and climate inside vs around each area.
  *   2.3.0  continuing decline (b) inferred from primary vegetation cleared and converted land grown in the
  *          occupied cells (>= 1 ha in 10 years; Guidelines 4.6); it sets the highest plausible category and
  *          is never ticked by itself. Locations from the dominant threat in each occupied cell (Guidelines
@@ -137,6 +146,7 @@
 // Modules in the order they run (the order of the original single-file app). Paths must be literal strings.
 var MODULES = [
   require('users/paleomapas/mappingAS-dev:modules/config.js'),
+  require('users/paleomapas/mappingAS-dev:modules/examples.js'),
   require('users/paleomapas/mappingAS-dev:modules/rangecalc.js'),
   require('users/paleomapas/mappingAS-dev:modules/utils.js'),
   require('users/paleomapas/mappingAS-dev:modules/layout.js'),
@@ -156,6 +166,7 @@ var MODULES = [
   require('users/paleomapas/mappingAS-dev:modules/sdm.js'),
   require('users/paleomapas/mappingAS-dev:modules/documents.js'),
   require('users/paleomapas/mappingAS-dev:modules/exporter.js'),
+  require('users/paleomapas/mappingAS-dev:modules/pa_context.js'),
   require('users/paleomapas/mappingAS-dev:modules/welcome.js')
 ];
 

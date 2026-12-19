@@ -5,7 +5,7 @@
  * run() executes its statements (interface widgets, tables, state) after every module has been defined, in the
  * original order of the app. Functions of other modules and shared state are reached as MAS.name.
  * Uses: -
- * Shared state created here: DEFAULTS, AOO_N_GRIDS, EOO_SEGMENT_KM, CHART_MAX_PIXELS, EXPORT_MAX_PIXELS, TREND_SPAN, TREND_N, TREND_ALPHA, EXPORT_FOLDER, EXAMPLE_NAME, EXAMPLE_COLUMNS, EXAMPLE_ROWS, LEGEND, GROUPS, GROUP_LABEL, GROUP_COLOR, MB_SOURCES, ESRI_ID, ESRI_YEARS_TRY, COUNTRY_ALIASES, IUCN_COLORS, IUCN_CAT_NAME, THREATENED, THR, PRESENCE, ORIGIN, SEASONAL, PLANT_FORMS, HAB, THREAT, STRESS, CONS_ACTION, RESEARCH, USE_TRADE, SUIT_PRESETS
+ * Shared state created here: DEFAULTS, AOO_N_GRIDS, EOO_SEGMENT_KM, CHART_MAX_PIXELS, EXPORT_MAX_PIXELS, TREND_SPAN, TREND_N, TREND_ALPHA, EXPORT_FOLDER, LEGEND, GROUPS, GROUP_LABEL, GROUP_COLOR, MB_SOURCES, ESRI_ID, ESRI_YEARS_TRY, COUNTRY_ALIASES, IUCN_COLORS, IUCN_CAT_NAME, THREATENED, THR, PRESENCE, ORIGIN, SEASONAL, PLANT_FORMS, HAB, THREAT, STRESS, CONS_ACTION, RESEARCH, USE_TRADE, SUIT_PRESETS
  ****/
 
 // ============================================================================
@@ -24,7 +24,7 @@ exports.define = function (ns) {
 exports.run = function () {
   MAS.DEFAULTS = {
     asset: '',                  // e.g. 'projects/my-project/assets/occurrences'
-    product: 'AUTO',            // 'AUTO', 'MAPBIOMAS', 'ESRI'
+    product: 'AUTO',            // 'AUTO' (MapBiomas where records fall in its countries, GLC_FCS30D elsewhere), 'MAPBIOMAS', 'GLC', 'ESRI'
     strategy: 'NATIONAL_FIRST', // 'NATIONAL_FIRST' or 'REGIONAL_FIRST'
     countryMode: 'DECLARED',    // 'DECLARED' or 'COORDINATES'
     wdpa: 'MAPPINGAS',          // 'MAPPINGAS', 'PROTECTED_PLANET', 'TERRESTRIAL', 'NONE'
@@ -44,40 +44,7 @@ exports.run = function () {
   MAS.TREND_N = 6;
   MAS.TREND_ALPHA = 0.05;
   MAS.EXPORT_FOLDER = 'mappingAS_GEE';
-  // ============================================================================
-  // 2. BUILT-IN EXAMPLE: TESTE2.geojson - Prepusa connata (5) and Prepusa hookeriana (21), GBIF records
-  //    (the 3 Worsleya procera rows of the file are not included; id = row number below)
-  // ============================================================================
-  MAS.EXAMPLE_NAME = 'Prepusa connata and P. hookeriana (TESTE2.geojson)';
-  MAS.EXAMPLE_COLUMNS = ['scientificName', 'decimalLongitude', 'decimalLatitude', 'country', 'recordedBy', 'recordNumber', 'year', 'locality', 'catalogNumber', 'georeferenceSources'];
-  MAS.EXAMPLE_ROWS = [
-    ['Prepusa connata Gardner', -43.269167, -22.416111, 'Brazil', 'Adriana Charnaux', '1', '2023', 'Morro do Cuca.  Vale das Videiras. Monumento Natural Estadual da Serra da Maria Comprida. ', 'RB01502190', ''],
-    ['Prepusa connata Gardner', -43.265, -22.415, 'Brazil', 'G. Martinelli', '16216', '2008', 'Município de Petrópolis, entre Araras e Vale das Videiras, Morro do Cuca, vertente NE. APA', 'RB00555578', ''],
-    ['Prepusa connata Gardner', -42.5, -22.0, 'Brazil', 'G. Martinelli', '240', '1974', 'Rio de Janeiro', 'V0257791F', 'TGN - Centroid'],
-    ['Prepusa connata Gardner', -42.64735, -22.531489, 'Brazil', 'Hb Gardner', '541', '', '', 'BM000812138', 'Google Earth'],
-    ['Prepusa connata Gardner', -43.155278, -22.245278, 'Brazil', 'Martinelli, G', '16216', '2008', 'APA da Região Serrana de Petrópolis', 'SPF00190656', ''],
-    ['Prepusa hookeriana Gardner', -43.02779, -22.45943, 'Brazil', 'Almeda, F.; Martins, A. B.; Fritsch, P. W.; Aranha Filho, J. L.M.; Bush, C.; Belinello, R.', '9776', '2009', 'Municipio Teresópolis. Parque Nacional da Serra dos Orgãos. Trail to Pedra do Sino.', '410655', ''],
-    ['Prepusa hookeriana Gardner', -42.760556, -22.354167, 'Brazil', 'Baez, C;Lima, T.,Fernandez, E.,Baez, C.,Lima, T,Fernandez, E', '224', '2015', 'Proteção Integral. Parque Estadual dos Três Picos. Trilha para o cume da Branca de Neve.', 'MBM410266', ''],
-    ['Prepusa hookeriana Gardner', -43.035278, -22.4625, 'Brazil', 'Brotto, M.L.; Völtz, R.R.', '5551', '2023', 'Parque Nacional da Serra dos Órgãos. trilha para a Pedra da Baleia.', '444572', ''],
-    ['Prepusa hookeriana Gardner', -42.725833, -22.342778, 'Brazil', 'C. Baez', '271', '2015', 'Parque Estadual dos Três Picos. Cume Pico Médio. Proteção Integral', '02707646', ''],
-    ['Prepusa hookeriana Gardner', -42.724722, -22.343611, 'Brazil', 'C. Baez; C. Vianna, G. Tisi', '96', '2014', 'Parque Estadual dos Três Picos. Cume Pico Menor. Proteção Integral', 'RB00932030', ''],
-    ['Prepusa hookeriana Gardner', -43.031111, -22.461944, 'Brazil', 'C. Baez; T. Lima, E. Fernandez', '318', '2014', 'Parque Nacional da Serra dos Órgãos. Pedra do Sino. PARNASO', 'RB01057574', ''],
-    ['Prepusa hookeriana Gardner', -43.1784661, -22.5088535, 'Brazil', 'C. Farney', '795', '1985', 'Correias, Picada pra o Açú, Campos de Altitude em direçao ao Morro da Bandeira', '644251', 'Other source'],
-    ['Prepusa hookeriana Gardner', -43.000278, -22.270556, 'Brazil', 'Costa, CB', '508', '2001', 'Parque Nacional da Serra dos Órgãos', 'SPF00162077', ''],
-    ['Prepusa hookeriana Gardner', -43.001111, -22.451667, 'Brazil', 'Costa, CB; et al.', '508', '2001', 'Parque Nacional da Serra dos Órgãos, trilha para a Pedra do Sino', '348998', ''],
-    ['Prepusa hookeriana Gardner', -42.5, -22.0, 'Brazil', 'G. Gardner', '5823', '', 'Rio de Janeiro', 'V0257788F', 'TGN - Centroid'],
-    ['Prepusa hookeriana Gardner', -43.028192, -22.460042, 'Brazil', 'Gonzatti, F; Abreu, FP', '9308', '2026', 'Parque Nacional da Serra dos Órgãos, Trilha para a Pedra do Sino, da barragem até o Abrigo', '61624', ''],
-    ['Prepusa hookeriana Gardner', -42.64735, -22.531489, 'Brazil', 'Hb Gardner', '5823', '', '', 'BM000812137', 'Google Earth'],
-    ['Prepusa hookeriana Gardner', -42.9657513, -22.4160522, 'Brazil', 'J. E. Simonis', '26', '1983', 'Serra dos Orgaos, Teresópolis, Campo das Antas', '644253', 'Other source'],
-    ['Prepusa hookeriana Gardner', -43.01, -22.486667, 'Brazil', 'L.N.Gonçalves & P.Duffles', '1060', '2021', 'Parque Nacional Serra dos Orgãos.', '58149', ''],
-    ['Prepusa hookeriana Gardner', -42.995278, -22.425556, 'Brazil', 'Lombardi, J.A.', '8227', '2011', 'Parque Nacional da Serra dos Órgãos, trilha para o Alojamento 04 e a Pedra do Sino.', '75645', ''],
-    ['Prepusa hookeriana Gardner', -43.033611, -22.461389, 'Brazil', 'M. Nadruz ; D. Costa, A. Alves & C. Cronemberg', '1735', '2007', 'Trilha da Travessia, no caminho da pedra da Pipoca.', 'RB00473019', ''],
-    ['Prepusa hookeriana Gardner', -43.035611, -22.466167, 'Brazil', 'Matsumoto, K; Gonçalves, APS; Belinello, R', '790', '2002', 'Serra dos Orgãos. Trilha da Pedra do Sino.', '157811', ''],
-    ['Prepusa hookeriana Gardner', -43.02, -22.274167, 'Brazil', 'Nadruz, MA', '1735', '2007', '', 'SPF00196894', ''],
-    ['Prepusa hookeriana Gardner', -43.016667, -22.45, 'Brazil', 'P. B. Schwartsburd; J. B. S. Pereira', '2314', '2011', 'Parque Nacional da Serra dos Órgãos. Próximo à Pedra do Sino.', 'RB00803845', ''],
-    ['Prepusa hookeriana Gardner', -43.073169, -22.496706, 'Brazil', 'P. von Luetzelburg', 's.n.', '1910', 'Serra dos Orgaos', '644254', 'Georeferencing Quick Reference Guide, Version 2012'],
-    ['Prepusa hookeriana Gardner', -42.725278, -22.344167, 'Brazil', 'Völtz, R.R.; Brotto, M.L.', '2960', '2023', 'Parque Estadual dos Três Picos. Trilha para o Pico Menor.', '446519', '']
-  ];
+  // 2. BUILT-IN EXAMPLE: module examples.js (GBIF records of Prepusa montana, Centaurium erythraea and Sebaea macrophylla)
   // ============================================================================
   // 3. LEGENDS (mappingAS standardised MapBiomas legend + Esri/Impact Observatory
   //    9-class legend; Esri codes are stored as 100 + code to keep them unique)
@@ -156,7 +123,26 @@ exports.run = function () {
     [110, 'Clouds (Esri)', '#C8C8C8', 'not_observed'],
     [111, 'Rangeland (Esri)', '#C6AD8D', 'natural']
   ];
-  MAS.LEGEND = LEGEND_MB.concat(LEGEND_ESRI);
+  // GLC_FCS30D (Zhang et al. 2024, 30 m, 1985-2022): stored as 400 + code. No pasture class: pastures fall in grassland (natural),
+  // and plantations in forest, so conversion to them is not seen (as with Esri rangeland/trees).
+  var LEGEND_GLC = [
+    [410, 'Rainfed cropland (GLC)', '#ffff64', 'anthropic'], [411, 'Herbaceous cropland (GLC)', '#ffff64', 'anthropic'],
+    [412, 'Tree or shrub cropland (GLC)', '#ffff00', 'anthropic'], [420, 'Irrigated cropland (GLC)', '#aaf0f0', 'anthropic'],
+    [451, 'Open evergreen broadleaved forest (GLC)', '#4c7300', 'natural'], [452, 'Closed evergreen broadleaved forest (GLC)', '#006400', 'natural'],
+    [461, 'Open deciduous broadleaved forest (GLC)', '#a8c800', 'natural'], [462, 'Closed deciduous broadleaved forest (GLC)', '#00a000', 'natural'],
+    [471, 'Open evergreen needle-leaved forest (GLC)', '#005000', 'natural'], [472, 'Closed evergreen needle-leaved forest (GLC)', '#003c00', 'natural'],
+    [481, 'Open deciduous needle-leaved forest (GLC)', '#286400', 'natural'], [482, 'Closed deciduous needle-leaved forest (GLC)', '#285000', 'natural'],
+    [491, 'Open mixed-leaf forest (GLC)', '#a0b432', 'natural'], [492, 'Closed mixed-leaf forest (GLC)', '#788200', 'natural'],
+    [520, 'Shrubland (GLC)', '#966400', 'natural'], [521, 'Evergreen shrubland (GLC)', '#964b00', 'natural'], [522, 'Deciduous shrubland (GLC)', '#966400', 'natural'],
+    [530, 'Grassland (GLC)', '#ffb432', 'natural'], [540, 'Lichens and mosses (GLC)', '#ffdcd2', 'natural'],
+    [550, 'Sparse vegetation (GLC)', '#ffebaf', 'natural'], [552, 'Sparse shrubland (GLC)', '#ffd278', 'natural'], [553, 'Sparse herbaceous (GLC)', '#ffebaf', 'natural'],
+    [581, 'Swamp (GLC)', '#00a884', 'natural'], [582, 'Marsh (GLC)', '#73ffdf', 'natural'], [583, 'Flooded flat (GLC)', '#9ee7d7', 'natural'],
+    [584, 'Saline (GLC)', '#828282', 'natural'], [585, 'Mangrove (GLC)', '#f57ab6', 'natural'], [586, 'Salt marsh (GLC)', '#66cdab', 'natural'],
+    [587, 'Tidal flat (GLC)', '#444f89', 'natural'], [590, 'Impervious surface (GLC)', '#c31400', 'anthropic'],
+    [600, 'Bare area (GLC)', '#fff5d7', 'other'], [601, 'Consolidated bare area (GLC)', '#dcdcdc', 'natural'], [602, 'Unconsolidated bare area (GLC)', '#fff5d7', 'other'],
+    [610, 'Water body (GLC)', '#0046c8', 'water'], [620, 'Permanent ice and snow (GLC)', '#ffffff', 'water']
+  ];
+  MAS.LEGEND = LEGEND_MB.concat(LEGEND_ESRI).concat(LEGEND_GLC);
   MAS.GROUPS = ['natural', 'anthropic', 'water', 'other', 'not_observed'];
   MAS.GROUP_LABEL = {natural: 'Natural', anthropic: 'Anthropic (converted)', water: 'Water', other: 'Other',
                      not_observed: 'Not observed'};
@@ -206,7 +192,13 @@ exports.run = function () {
       'projects/mapbiomas-raisg/public/collection5/mapbiomas_raisg_panamazonia_collection5_integration_v1']}
   };
   MAS.ESRI_ID = 'projects/sat-io/open-datasets/landcover/ESRI_Global-LULC_10m_TS';
-  MAS.ESRI_YEARS_TRY = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  MAS.ESRI_YEARS_TRY = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027];
+  // GLC_FCS30D (awesome-gee-community-catalog): 5-degree tiles; five-year map (bands 1985, 1990, 1995) and annual map (one band
+  // per year from 2000). Raw codes (0 = fill) are remapped to 400 + code; anything else is masked.
+  MAS.GLC_ID = {annual: 'projects/sat-io/open-datasets/GLC-FCS30D/annual', five: 'projects/sat-io/open-datasets/GLC-FCS30D/five-years-map'};
+  MAS.GLC_RAW = LEGEND_GLC.map(function (l) { return l[0] - 400; });
+  MAS.GLC_CODES = LEGEND_GLC.map(function (l) { return l[0]; });
+  MAS.GLC_NOTE = 'GLC_FCS30D has no pasture class (pasture is mapped as grassland, natural) and counts plantations as forest, so conversion to them is not seen.';
   // Country-name standardisation (pt/es/en/ISO -> LSIB name)
   MAS.COUNTRY_ALIASES = {
     'br': 'Brazil', 'bra': 'Brazil', 'bo': 'Bolivia', 'bol': 'Bolivia', 'co': 'Colombia', 'col': 'Colombia',
@@ -267,7 +259,7 @@ exports.run = function () {
     '5.5': 'Wetlands - Permanent Freshwater Lakes', '5.7': 'Wetlands - Permanent Freshwater Marshes/Pools', '5.11': 'Wetlands - Alpine Wetlands',
     '5.17': 'Wetlands - Seasonal/Intermittent Saline, Brackish or Alkaline Marshes/Pools',
     '6': 'Rocky Areas (e.g. inland cliffs, mountain peaks)', '7': 'Caves and Subterranean Habitats (non-aquatic)', '8': 'Desert',
-    '12.4': 'Marine Intertidal - Mud Flats and Salt Flats', '13.3': 'Marine Coastal/Supratidal - Coastal Sand Dunes',
+    '12.4': 'Marine Intertidal - Mud Flats and Salt Flats', '12.6': 'Marine Intertidal - Salt Marshes (Emergent Grasses)', '13.3': 'Marine Coastal/Supratidal - Coastal Sand Dunes',
     '14.1': 'Artificial/Terrestrial - Arable Land', '14.2': 'Artificial/Terrestrial - Pastureland', '14.3': 'Artificial/Terrestrial - Plantations',
     '14.4': 'Artificial/Terrestrial - Rural Gardens', '14.5': 'Artificial/Terrestrial - Urban Areas',
     '14.6': 'Artificial/Terrestrial - Subtropical/Tropical Heavily Degraded Former Forest',
@@ -309,9 +301,10 @@ exports.run = function () {
   // ---- suitable classes for the area of habitat (AOH): presets
   MAS.SUIT_PRESETS = {
     NATURAL: {label: 'All natural classes (default)', codes: null},
-    FOREST: {label: 'Forest formations only', codes: [1, 3, 5, 6, 49, 59, 60, 67, 102]},
-    NONFOREST: {label: 'Non-forest natural formations', codes: [4, 10, 11, 12, 13, 23, 29, 32, 50, 63, 66, 70, 73, 77, 81, 82, 104, 111]},
-    OPEN_ROCK: {label: 'Grassland, rocky outcrop and high-altitude vegetation', codes: [12, 29, 81, 82, 63, 111]},
+    FOREST: {label: 'Forest formations only', codes: [1, 3, 5, 6, 49, 59, 60, 67, 102, 451, 452, 461, 462, 471, 472, 481, 482, 491, 492, 581, 585]},
+    NONFOREST: {label: 'Non-forest natural formations', codes: [4, 10, 11, 12, 13, 23, 29, 32, 50, 63, 66, 70, 73, 77, 81, 82, 104, 111,
+      520, 521, 522, 530, 540, 550, 552, 553, 582, 583, 584, 586, 587, 601]},
+    OPEN_ROCK: {label: 'Grassland, rocky outcrop and high-altitude vegetation', codes: [12, 29, 81, 82, 63, 111, 530, 540, 550, 552, 553, 601]},
     CUSTOM: {label: 'Custom list of land-cover codes', codes: null}};
 };
 
@@ -321,28 +314,29 @@ function isThreatened(c) { return MAS.THREATENED.indexOf(c) >= 0; }
 function habitatCodeFor(code, lat, elev) {
   var temperate = isFinite(lat) && Math.abs(lat) > 35, montane = isFinite(elev) && elev >= 1200;
   var c = Number(code);
-  if ([1, 3, 59, 60, 102].indexOf(c) >= 0) return temperate ? '1.4' : montane ? '1.9' : '1.6';
+  if ([1, 3, 59, 60, 102, 451, 452, 461, 462, 471, 472, 481, 482, 491, 492].indexOf(c) >= 0) return temperate ? '1.4' : montane ? '1.9' : '1.6';
   if (c === 67) return temperate ? '3.4' : montane ? '3.7' : '1.6';
   if (c === 6) return temperate ? '1.4' : '1.8';
-  if (c === 5) return '1.7';
+  if (c === 5 || c === 585) return '1.7';
   if (c === 4) return '2.1';
   if (c === 49) return '3.5';                                     // restinga (coastal scrub in Brazil)
-  if ([10, 13, 66, 77].indexOf(c) >= 0) return temperate ? '3.4' : montane ? '3.7' : '3.5';
+  if ([10, 13, 66, 77, 520, 521, 522, 552].indexOf(c) >= 0) return temperate ? '3.4' : montane ? '3.7' : '3.5';
   if (c === 81) return '3.7';
   if (c === 82 || c === 73) return montane ? '5.11' : '5.4';
-  if (c === 11 || c === 104) return '5.4';
-  if ([12, 111].indexOf(c) >= 0) return temperate ? '4.4' : montane ? '4.7' : '4.5';
+  if ([11, 104, 581, 582, 583].indexOf(c) >= 0) return '5.4';
+  if ([12, 111, 530, 553].indexOf(c) >= 0) return temperate ? '4.4' : montane ? '4.7' : '4.5';
   if (c === 63) return '4.4';
-  if (c === 29) return '6';
+  if (c === 29 || c === 601) return '6';
   if (c === 50 || c === 23) return '13.3';
-  if (c === 32) return '12.4';
+  if (c === 32 || c === 587) return '12.4';
+  if (c === 586) return '12.6';
   if (c === 70) return '8';
-  if ([26, 33, 101].indexOf(c) >= 0) return '5.1';
-  if ([18, 19, 39, 20, 40, 62, 41, 36, 46, 47, 48, 72, 74, 105, 14].indexOf(c) >= 0) return '14.1';
+  if ([26, 33, 101, 610].indexOf(c) >= 0) return '5.1';
+  if ([18, 19, 39, 20, 40, 62, 41, 36, 46, 47, 48, 72, 74, 105, 14, 410, 411, 412, 420].indexOf(c) >= 0) return '14.1';
   if (c === 15) return '14.2';
   if ([9, 79, 80, 83, 35].indexOf(c) >= 0) return '14.3';
   if (c === 21) return '14.6';
-  if (c === 24 || c === 107) return '14.5';
+  if (c === 24 || c === 107 || c === 590) return '14.5';
   if (c === 30) return '15.5';
   if (c === 31) return '15.3';
   return '18';
@@ -350,11 +344,11 @@ function habitatCodeFor(code, lat, elev) {
 // ---- land-cover class -> IUCN threat (proximate driver of conversion)
 function threatCodeFor(code) {
   var c = Number(code);
-  if ([18, 19, 39, 20, 40, 62, 41, 36, 46, 47, 48, 72, 74, 35, 105, 14].indexOf(c) >= 0) return '2.1';
+  if ([18, 19, 39, 20, 40, 62, 41, 36, 46, 47, 48, 72, 74, 35, 105, 14, 410, 411, 412, 420].indexOf(c) >= 0) return '2.1';
   if ([9, 79, 80, 83].indexOf(c) >= 0) return '2.2';
   if (c === 15) return '2.3';
   if (c === 21) return '2.3';                                     // mosaic of uses: mostly pasture with crops (code 2.1 too if crops dominate)
-  if (c === 24 || c === 107) return '1.1';
+  if (c === 24 || c === 107 || c === 590) return '1.1';
   if (c === 30) return '3.2';
   if (c === 75) return '3.3';
   if (c === 31) return '2.4';
