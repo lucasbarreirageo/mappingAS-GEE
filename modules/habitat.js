@@ -668,7 +668,7 @@ function defStats(R, scope) {
 function renderThreatsTab(R) {
   var T = 'Threats';
   MAS.TABS[T].clear();
-  MAS.tabHead(T, 'Threats - fire and deforestation');
+  MAS.tabHead(T, 'Threats - fire, deforestation and landslides');
   if (!R.cfg.doThreats) { MAS.tabNote(T, 'Threat analysis is off (left panel, section 4b).'); return; }
   if (!R.TH || !R.TH.fireSrc) { MAS.tabNote(T, 'Checking the fire and deforestation products for these countries (MapBiomas first, global products elsewhere)...'); return; }
   if (!R.TH.done) MAS.tabNote(T, 'Still loading years in the background - this tab refreshes by itself.');
@@ -741,6 +741,7 @@ function renderThreatsTab(R) {
     }}));
   }
   MAS.tabAdd(T, dk);
+  MAS.tabAdd(T, MAS.landslideCard(R));
   MAS.tabHead(T, 'Downloads');
   var dl = ui.Panel(); MAS.tabAdd(T, dl);
   var H = [['Product', 'string'], ['Extent', 'string'], ['Year', 'number'], ['Class', 'string'], ['Hectares', 'number']];
@@ -762,7 +763,7 @@ function threatLines(R) {
     if (f) out.push(s + ' fire: ' + MAS.fmtHa(f.natBurned10) + ' of natural vegetation burned in the last 10 years (' + MAS.fmt(f.pctHabitatPerYear, 2) + '%/yr)');
     if (d) out.push(s + ' deforestation of primary vegetation in the last 10 years: ' + MAS.fmtHa(d.defPrim10) + ' (' + MAS.fmt(d.pctPrim10, 2) + '%)');
   });
-  return out;
+  return out.concat(MAS.lsLines(R));
 }
 // habitat and threats run after the time series, one after the other (lighter on the server)
 function runExtras(R) {
@@ -782,7 +783,7 @@ function runExtras(R) {
   MAS.setStatus('Assessment complete. Computing ' + parts.concat(['IUCN coding']).join(', ') + ' in the background...');
   MAS.runIUCN(R, one);                                      // AOH upper bound, per-cell land cover, ecoregions
   if (!parts.length) { MAS.progSet('habitat', 'skip', 'off'); MAS.progSet('threats', 'skip', 'off'); MAS.progSet('climate', 'skip', 'off'); left = 1; return; }
-  runHabitat(R, function () { runThreats(R, one); });   // land-cover based, one after the other
+  runHabitat(R, function () { runThreats(R, function () { MAS.runLandslide(R, one); }); });   // one after the other
   MAS.runClimate(R, one);                                   // other datasets: in parallel
 }
 function fragEvidence(R) {

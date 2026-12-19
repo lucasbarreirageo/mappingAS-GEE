@@ -119,6 +119,8 @@
  *          New built-in example (examples.js): GBIF specimens of Prepusa montana, Centaurium erythraea, Sebaea macrophylla.
  *          New PA context tab (pa_context.js): protected areas and a 5-100 km ring - land cover, fire, deforestation,
  *          fragmentation and climate inside vs around each area.
+ *          Landslides in the Threats tab (landslide.js): NASA susceptibility / Arup hazard rasters uploaded as
+ *          assets (ids in MAS.LANDSLIDE), NASA Global Landslide Catalog events, threat 10.3.
  *   2.3.0  continuing decline (b) inferred from primary vegetation cleared and converted land grown in the
  *          occupied cells (>= 1 ha in 10 years; Guidelines 4.6); it sets the highest plausible category and
  *          is never ticked by itself. Locations from the dominant threat in each occupied cell (Guidelines
@@ -157,6 +159,7 @@ var MODULES = [
   require('users/paleomapas/mappingAS-dev:modules/downloads.js'),
   require('users/paleomapas/mappingAS-dev:modules/batch.js'),
   require('users/paleomapas/mappingAS-dev:modules/habitat.js'),
+  require('users/paleomapas/mappingAS-dev:modules/landslide.js'),
   require('users/paleomapas/mappingAS-dev:modules/climate.js'),
   require('users/paleomapas/mappingAS-dev:modules/rasters.js'),
   require('users/paleomapas/mappingAS-dev:modules/report.js'),

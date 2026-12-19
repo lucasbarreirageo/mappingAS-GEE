@@ -164,6 +164,15 @@ protection → decision → summary.
 
 * **Fire**: annual burned area and frequency in the EOO and AOO (MapBiomas Fire, where available).
 * **Deforestation and secondary vegetation**: annual loss and regrowth (MapBiomas, where available).
+* **Landslides** (module `landslide.js`, IUCN threat 10.3): share of the AOO and EOO in each susceptibility or hazard
+  class, records in the upper classes, expected significant landslides per year (Arup frequency layer) and events of
+  the NASA Global Landslide Catalog. The rasters are not in the Earth Engine catalog: download the GeoTIFF, upload it
+  as an asset (Assets > NEW > GeoTIFF), share it as "Anyone can read" and set its id in `MAS.LANDSLIDE` (`config.js`;
+  defaults in `projects/mappingas/assets/`: `global-landslide-susceptibility-map-2-27-23`, `LS_TH_COG`,
+  `LS_RF_Mean_1980-2018_COG`, `LS_RF_Median_1980-2018_COG`, `ls_eq_tiled`). Frequency layers are binned at the ThinkHazard! levels (< 0.0001, 0.0001–0.001, 0.001–0.01,
+  > 0.01 per km² per year; Arup 2020).
+  Layers without an asset are skipped. Threat 10.3 is proposed when ≥ 10% of the AOO or any record lies in the upper
+  classes; susceptibility is not occurrence, so keep it only where the species has lost resilience.
 * **Fragmentation** of natural habitat in the AOO at 30 m: distance to edge, patch sizes, isolation of small
   patches, as evidence for *severely fragmented*.
 * Threats are coded with the IUCN-CMP Threats Classification 3.3 (with the v4.0 names where they changed),
@@ -273,6 +282,9 @@ area + ring under 4 million pixels (fragmentation at 30 m).
 | Land cover (option) | Esri / Impact Observatory 10 m LULC, 2017–, `projects/sat-io/open-datasets/landcover/ESRI_Global-LULC_10m_TS` | Karra et al. 2021 (CC BY 4.0) |
 | Fire | MapBiomas Fire collections; elsewhere `MODIS/061/MCD64A1` (500 m, 2001–) and `NASA/VIIRS/002/VNP64A1` for full years MODIS lacks | MapBiomas Project; Giglio et al. 2021 |
 | Deforestation and secondary vegetation | MapBiomas collections; elsewhere `projects/JRC/TMF/v1_2025/AnnualChanges` (humid tropics) and `UMD/hansen/global_forest_change_2025_v1_13` (tree cover ≥ 30% in 2000) | MapBiomas Project; Vancutsem et al. 2021; Hansen et al. 2013 |
+| Landslide susceptibility (user asset) | NASA Global Landslide Susceptibility, ~1 km, 5 classes (gpm.nasa.gov/landslides) | Stanley & Kirschbaum 2017 |
+| Landslide hazard (user asset) | Arup/World Bank Global Landslide Hazard Map, 1 km: ThinkHazard! levels (`L_QUAL`, 1–4), rainfall-triggered (mean and median 1980–2018) and earthquake-triggered annual frequency of significant landslides per km² (datacatalog.worldbank.org, dataset 0037584) | Arup 2020 |
+| Landslide events | `projects/sat-io/open-datasets/events/global_landslide_1970-2019` (NASA Global Landslide Catalog) | Kirschbaum et al. 2015 |
 | Protected areas | `WCMC/WDPA/current/polygons` | UNEP-WCMC & IUCN, Protected Planet |
 | Country boundaries | `USDOS/LSIB_SIMPLE/2017` | US Department of State |
 | Sub-national units | `FAO/GAUL/2015/level1`, `level2` | FAO GAUL 2015 |
@@ -295,6 +307,7 @@ the Word documents and the report).
 app.js                 main script: loads the modules and starts the app (run this one)
 modules/config.js      defaults, legends, land-cover products, IUCN reference tables
 modules/examples.js    built-in example (GBIF records of three species)
+modules/landslide.js   landslide susceptibility and hazard in the Threats tab (IUCN 10.3)
 modules/pa_context.js  PA context tab: protected areas and a 5-100 km ring around them
 modules/rangecalc.js   AOO, EOO, locations, subpopulations, Criterion B, trends
 modules/utils.js       formatting, palettes, tables, cards, small helpers
@@ -386,6 +399,9 @@ species (or a sample of the table), the settings, the tab and the message shown.
   class (pasture is grassland, natural) and count plantations as forest or trees, so conversion to them is not seen.
   The global fire product is 500 m (burns smaller than ~21 ha are missed; the fire evidence floor is one pixel), and
   Hansen tree cover loss includes plantation harvest and has no regrowth after 2012. Habitat loss is a proxy for population reduction only under the response chosen by the assessor.
+* **Landslides**: the layers are ~1 km and global; susceptibility marks terrain where landslides can happen, not
+  where they happened, and steep rock-outcrop habitats score high by nature. The catalog of events is biased towards
+  reported, populated places. The class codes in `MAS.LANDSLIDE` must match the uploaded file.
 * **Climate**: TerraClimate (~4 km) and GDDP (0.25°) may miss microclimates; niche limits from few cells are
   truncated and flagged.
 * **Bioclimate model**: AUC and TSS computed with background points rank models but are not absolute accuracies;
@@ -400,7 +416,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
-| **2.4.0** | Global data outside MapBiomas, which stays the product wherever it exists. Land cover: records in countries without MapBiomas are covered by GLC_FCS30D (30 m, 1985–2022, 35 classes, Zhang et al. 2024) beneath MapBiomas, and the period becomes the years both map; Auto uses MapBiomas whenever a record falls in its countries and GLC_FCS30D alone otherwise (Esri 10 m stays as an option, now to 2025). Fire: MODIS MCD64A1 (VIIRS VNP64A1 for full years MODIS lacks) in countries without MapBiomas Fire; the fire evidence floor becomes one 500 m pixel there. Deforestation and secondary vegetation: JRC Tropical Moist Forests (undisturbed or degraded = primary, regrowth = secondary) and Hansen GFC tree cover loss outside the TMF footprint, recoded to the MapBiomas classes. New habitat, threat and AOH-preset mappings for the GLC_FCS30D classes; references added to the data sources. New built-in example (module `examples.js`): GBIF specimens of *Prepusa montana* (Brazil, MapBiomas), *Centaurium erythraea* (Germany) and *Sebaea macrophylla* (South Africa), with the records flagged by GBIF as outside the declared country proposed for exclusion. New *PA context* tab (module `pa_context.js`): one or more protected areas (WDPA search by name or id, map click, or the areas with records of the current species) and a 5–100 km ring around each, with land cover and conversion, fire, deforestation, fragmentation and climate inside vs around. |
+| **2.4.0** | Global data outside MapBiomas, which stays the product wherever it exists. Land cover: records in countries without MapBiomas are covered by GLC_FCS30D (30 m, 1985–2022, 35 classes, Zhang et al. 2024) beneath MapBiomas, and the period becomes the years both map; Auto uses MapBiomas whenever a record falls in its countries and GLC_FCS30D alone otherwise (Esri 10 m stays as an option, now to 2025). Fire: MODIS MCD64A1 (VIIRS VNP64A1 for full years MODIS lacks) in countries without MapBiomas Fire; the fire evidence floor becomes one 500 m pixel there. Deforestation and secondary vegetation: JRC Tropical Moist Forests (undisturbed or degraded = primary, regrowth = secondary) and Hansen GFC tree cover loss outside the TMF footprint, recoded to the MapBiomas classes. New habitat, threat and AOH-preset mappings for the GLC_FCS30D classes; references added to the data sources. New built-in example (module `examples.js`): GBIF specimens of *Prepusa montana* (Brazil, MapBiomas), *Centaurium erythraea* (Germany) and *Sebaea macrophylla* (South Africa), with the records flagged by GBIF as outside the declared country proposed for exclusion. New *PA context* tab (module `pa_context.js`): one or more protected areas (WDPA search by name or id, map click, or the areas with records of the current species) and a 5–100 km ring around each, with land cover and conversion, fire, deforestation, fragmentation and climate inside vs around. Landslides in the Threats tab (module `landslide.js`): susceptibility (NASA) and hazard (Arup/World Bank) uploaded as assets, events of the NASA Global Landslide Catalog, and threat 10.3 in the IUCN coding. |
 | **2.3.0** | Criterion B under uncertainty (Guidelines 3.2.4). Continuing decline (b) is now also *inferred* from the evidence: primary vegetation cleared (MapBiomas Deforestation and Secondary Vegetation) or converted land grown inside the occupied cells by ≥ 1 ha in the last 10 years (Guidelines 4.6); AOH change, edge increase and fire are shown as supporting evidence. An inferred decline is never ticked by itself: it sets the highest plausible category, which the precautionary attitude adopts (option in the Red List tab, section 6). Locations are also counted from the dominant threat in each occupied cell (converted class ≥ 5%, strict PAs apart, cells closer than the location grid joined; Guidelines 4.11); with the run's count they give a plausible range, unbounded when more than half of the cells have no threat (option a). D2 is flagged as plausible but never ticked (Guidelines 8). Fixes: WDPA ids read from WDPAID, SITE_ID or the name (the one-location-per-PA method counted every record as outside PAs); threats without any occupied cell ≥ 5% and fire below 1 ha are no longer suggested; no "NA%" severity; warnings for undated records and for records in land already converted in the first year; EOO below 100 km² shown with one decimal. |
 | **2.2.1** | Word export fixed for the Time series and Summary tabs (error "Widgets can only be added to one panel at a time" when the tab was drawn again during the export). The tables of annual land cover and of transitions by country and protection are built in the browser from the results already loaded, so their CSV links and the Word export no longer wait for a new server computation; a server table that does not answer in 90 s is left out of the Word file and keeps its CSV link in the tab. |
 | **2.2.0** | Bioclimate model (Criterion A3): the reduction is measured from the present (window centred on the assessment year) to the future, as the Guidelines require (before: from 1995–2014); only suitability at or above the threshold is summed (Guidelines 12.1.9); GCM changes use every day of every year, computed on the GCM grid and interpolated once (before: two days per month in alternate years); the no-dispersal and limited-dispersal masks start from the cells suitable at present. |
@@ -438,7 +454,10 @@ and the datasets used.
 **Climate**
 
 * Hawkins, E. & Sutton, R. (2012). Time of emergence of climate signals. *Geophysical Research Letters* 39: L01702.
+* Arup (2020). *The Global Landslide Hazard Map: final project report*. The World Bank and GFDRR, Washington, DC.
+* Kirschbaum, D., Stanley, T. & Zhou, Y. (2015). Spatial and temporal analysis of a global landslide catalog. *Geomorphology* 249: 4–15.
 * Palmer, W.C. (1965). *Meteorological drought*. Research Paper 45. US Weather Bureau, Washington, DC.
+* Stanley, T. & Kirschbaum, D.B. (2017). A heuristic approach to global landslide susceptibility mapping. *Natural Hazards* 87: 145–164.
 * Trisos, C.H., Merow, C. & Pigot, A.L. (2020). The projected timing of abrupt ecological disruption from climate change. *Nature* 580: 496–501.
 
 **Bioclimate model**

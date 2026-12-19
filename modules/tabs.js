@@ -307,7 +307,8 @@ function methodsLines(R) {
       R.cfg.isoM + ' m, small < ' + R.cfg.patchHa + ' ha); pixel history of every year ' + R.y0 + '-' + R.y1 : 'not analysed') + '.',
     'Threats: ' + (R.cfg.doThreats ? 'MapBiomas Fire (annual burned area) and MapBiomas Deforestation and Secondary Vegetation where they exist; elsewhere MODIS MCD64A1 ' +
       '(VIIRS VNP64A1 for years MODIS lacks; 500 m, so the fire evidence floor is one pixel), JRC TMF in the humid tropics and Hansen GFC tree cover loss' +
-      (R.TH && R.TH.fireSrc ? ' (used: ' + MAS.thematicNames(R.TH.fireSrc.concat(R.TH.defSrc || [])) + ')' : '') : 'not analysed') + '.',
+      (R.TH && R.TH.fireSrc ? ' (used: ' + MAS.thematicNames(R.TH.fireSrc.concat(R.TH.defSrc || [])) + ')' : '') +
+      (R.LS && R.LS.layers.length ? '; landslides: ' + R.LS.layers.map(function (r) { return r.l.label; }).join(', ') + ', at 250 m in the AOO' : '') : 'not analysed') + '.',
     'Climate: ' + (R.cfg.doClimate ? 'TerraClimate (annual and monthly, ~4.6 km), ENSO phases from the NOAA ONI, ERA5-Land for the last 24 months' +
       (R.cfg.doCmip ? ', NEX-GDDP-CMIP6 projections (5 models, SSP2-4.5 and SSP5-8.5)' : '') : 'not analysed') + '.'
   ];

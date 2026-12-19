@@ -217,7 +217,7 @@ function startRun() {
     ['range', 'EOO, AOO, locations, subpopulations'], ['product', 'Land-cover product and years'],
     ['aoo', 'AOO land cover, key years'], ['eoo', 'EOO land cover, key years'], ['pa', 'Protected areas (WDPA)'],
     ['assess', 'Criteria A and B assessment'], ['series', 'Time series, remaining years'],
-    ['habitat', 'Habitat: fragmentation and history'], ['threats', 'Threats: fire and deforestation'], ['climate', 'Climate: TerraClimate, ENSO, ERA5, CMIP6'], ['iucn', 'IUCN coding: AOH bound, cells, ecoregions']]);
+    ['habitat', 'Habitat: fragmentation and history'], ['threats', 'Threats: fire, deforestation, landslides'], ['climate', 'Climate: TerraClimate, ENSO, ERA5, CMIP6'], ['iucn', 'IUCN coding: AOH bound, cells, ecoregions']]);
   if (!R.wdpa) MAS.progSet('pa', 'skip', 'off');
   mapNotice('Assessing ' + cfg.species + '... follow the progress in the left panel.');
   MAS.setStatus('Assessing ' + cfg.species + '...');

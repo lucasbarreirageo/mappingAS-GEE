@@ -279,7 +279,27 @@ exports.run = function () {
     '8.1': ['Invasive non-native/alien species/diseases', ''], '9.3': ['Agricultural & forestry effluents', '9.1 Water-Borne & Other Effluent Pollution'],
     '11.1': ['Habitat shifting & alteration', '11.1 (v3.3) / ecosystem encroachment removed in v4.0'],
     '11.2': ['Droughts', '11.3 Changes in Precipitation & Hydrological Regimes'], '11.3': ['Temperature extremes', '11.2 Changes in Temperature Regimes'],
-    '11.4': ['Storms & flooding', '10.2 Severe Weather Events'], '11.5': ['Other impacts (climate change)', '11.2 Changes in Temperature Regimes'], '12.1': ['Other threat', '']};
+    '10.3': ['Avalanches/landslides', ''], '11.4': ['Storms & flooding', '10.2 Severe Weather Events'], '11.5': ['Other impacts (climate change)', '11.2 Changes in Temperature Regimes'], '12.1': ['Other threat', '']};
+  // ---- landslides (Threats tab, IUCN 10.3; landslide.js). Not in the Earth Engine catalog: upload each GeoTIFF as an asset
+  // ("Anyone can read") under these ids, or change them; an empty id skips the layer. type 'class' = integer classes
+  // (or a continuous index cut at 'breaks' into classes 1..n), 'freq' = annual frequency of significant landslides per km²
+  // (binned below). Codes: NASA score 1-5 (Arup 2020, 3.3.4); Arup L_QUAL.tif 1-4 (Arup 2020, Appendix D1).
+  // nodata: values masked before counting (checked on the uploaded files, Dec 2026).
+  // If the NASA file holds the 0-1 fuzzy index, set breaks: [0.11, 0.49, 0.671, 0.75] (Stanley & Kirschbaum 2017).
+  MAS.LANDSLIDE = [
+    {key: 'nasa', label: 'NASA landslide susceptibility (Stanley & Kirschbaum 2017)', id: 'projects/mappingas/assets/global-landslide-susceptibility-map-2-27-23',
+      type: 'class', classes: {1: 'Very low', 2: 'Low', 3: 'Moderate', 4: 'High', 5: 'Very high'}, high: 4, nodata: [0]},   // 0 = water/no data
+    {key: 'th', label: 'Landslide hazard, ThinkHazard levels (Arup/World Bank 2020)', id: 'projects/mappingas/assets/LS_TH_COG',
+      type: 'class', classes: {1: 'Very low', 2: 'Low', 3: 'Medium', 4: 'High'}, high: 4, nodata: [255]},
+    {key: 'rf', label: 'Rainfall-triggered landslide frequency, mean 1980-2018 (Arup/World Bank 2020)', id: 'projects/mappingas/assets/LS_RF_Mean_1980-2018_COG', type: 'freq'},
+    {key: 'rfm', label: 'Rainfall-triggered landslide frequency, median 1980-2018 (Arup/World Bank 2020)', id: 'projects/mappingas/assets/LS_RF_Median_1980-2018_COG', type: 'freq'},
+    {key: 'eq', label: 'Earthquake-triggered landslide frequency (Arup/World Bank 2020)', id: 'projects/mappingas/assets/ls_eq_tiled', type: 'freq'}];
+  MAS.LANDSLIDE_FREQ_BINS = [0.0001, 0.001, 0.01];   // landslides per km² per year: the ThinkHazard! levels (Arup 2020, Table 7)
+  // bins include their lower edge; ls_eq_tiled holds the Nadim et al. values (0.00003 ... 0.03), masked where no hazard is mapped
+  MAS.LANDSLIDE_FREQ_NAMES = ['Very low', 'Low', 'Medium', 'High'];
+  MAS.LANDSLIDE_FREQ_HIGH = 3;                       // "upper" = High (> 0.01), as in the L_QUAL levels
+  MAS.LANDSLIDE_MIN_PCT = 10;                        // threat 10.3 proposed from this % of the AOO in the upper classes (or any record there)
+  MAS.LANDSLIDE_EVENTS = 'projects/sat-io/open-datasets/events/global_landslide_1970-2019';
   MAS.STRESS = {'1.1': 'Ecosystem conversion', '1.2': 'Ecosystem degradation', '1.3': 'Indirect ecosystem effects',
     '2.1': 'Species mortality', '2.2': 'Species disturbance', '2.3.2': 'Competition', '2.3.5': 'Inbreeding', '2.3.7': 'Reduced reproductive success'};
   // SIS scope / severity / timing vocabularies (impact scores suspended by IUCN since Red List 2022-2)

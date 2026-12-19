@@ -356,6 +356,12 @@ function threatCoding(R) {
       severity: 'Unknown', stresses: ['1.2', '2.1'], evidence: s + ': ' + MAS.fmtHa(f.natBurned10) + ' of natural vegetation burned in the last 10 years (' +
         MAS.fmt(f.pctHabitatPerYear, 2) + '%/yr; ' + MAS.thematicNames(R.TH.fireSrc) + ')', basis: MAS.thematicNames(R.TH.fireSrc)});
   });
+  var ls = MAS.lsBest(R);
+  if (ls && (ls.pct >= MAS.LANDSLIDE_MIN_PCT || ls.recHi > 0)) out.push({code: '10.3', name: MAS.THREAT['10.3'][0], v4: MAS.THREAT['10.3'][1],
+    timing: ls.events > 0 ? 'Ongoing' : 'Unknown', scope: 'Unknown', severity: 'Unknown', stresses: ['1.2', '2.1'],
+    evidence: 'AOO: ' + MAS.fmt(ls.pct, 0) + '% in ' + ls.hiName + ' classes, ' + ls.recHi + ' of ' + ls.rec + ' records there' +
+      (ls.events > 0 ? ', ' + ls.events + ' catalogued event(s) in the ' + ls.evScope : '') + '. Susceptibility, not observed events: keep only if the species has lost resilience',
+    basis: ls.label});
   out = out.concat(MAS.nicheThreats(R));   // climate threats only from exposure beyond the species' own niche limits
   if (R.SDM && R.SDM.done && R.SDM.redBest >= 1) out.push({code: '11.1', name: MAS.THREAT['11.1'][0], v4: MAS.THREAT['11.1'][1], timing: 'Future', scope: 'Unknown',
     severity: severityLabel(R.SDM.redBest), stresses: ['1.2'], evidence: 'bioclimate model: summed suitability ' + MAS.signed(-R.SDM.redBest, 0, '%') +
@@ -519,5 +525,9 @@ function dataSources(R) {
   if (used.indexOf('VNP64A1') >= 0) out.push('NASA LP DAAC. VIIRS/NPP Burned Area Monthly L4 Global 500m SIN Grid V002 (VNP64A1).');
   if (used.indexOf('TMF') >= 0) out.push('Vancutsem, C. et al. 2021. Long-term (1990-2019) monitoring of forest cover changes in the humid tropics. Science Advances 7: eabe1603.');
   if (used.indexOf('hansen') >= 0) out.push('Hansen, M.C. et al. 2013. High-resolution global maps of 21st-century forest-cover change. Science 342: 850-853.');
+  var lsK = R.LS && R.LS.done ? R.LS.layers.map(function (r) { return r.l.key; }).join(' ') : '';
+  if (/nasa/.test(lsK)) out.push('Stanley, T. & Kirschbaum, D.B. 2017. A heuristic approach to global landslide susceptibility mapping. Natural Hazards 87: 145-164.');
+  if (/\b(th|rf|rfm|eq)\b/.test(lsK)) out.push('Arup. 2020. The Global Landslide Hazard Map: final project report. The World Bank and GFDRR, Washington, DC.');
+  if (R.LS && R.LS.events) out.push('Kirschbaum, D., Stanley, T. & Zhou, Y. 2015. Spatial and temporal analysis of a global landslide catalog. Geomorphology 249: 4-15.');
   return out;
 }
