@@ -281,7 +281,7 @@ function recalcSeries(R, step) {
   if (MAS.PROG.timer === null && ui.util && ui.util.setInterval) MAS.PROG.timer = ui.util.setInterval(MAS.progTick, 500);
   MAS.loadRest(R);
 }
-function applied(R) { return MAS.critB(R); }
+function applied(R) { MAS.rlAuto(R); return MAS.critB(R); }
    // Criterion B with the sub-criteria chosen here and in the Red List tab
 function methodsLines(R) {
   return [
@@ -331,7 +331,7 @@ function renderAssessmentTab(R) {   // the "Summary" tab: read-only; every decis
   MAS.tabNote(T, [
     'Records used: ' + R.recs.length + ' (' + R.subpop.nUnique + ' unique localities; ' + R.data.noGeom.length +
       ' without valid coordinates; ' + (R.all.length - R.recs.length) + ' excluded)' +
-      (R.recs.every(function (r) { return !isFinite(r.year); }) ? ' - WARNING: no record has a date (Red List tab, section 8)' : ''),
+      (R.recs.every(function (r) { return !isFinite(r.year); }) ? ' - WARNING: no record has a date (Red List tab, section 9)' : ''),
     'EOO: ' + MAS.fmtKm2(R.eooKm2) + (isFinite(R.eooKm2) && R.cat.eooAdj !== R.eooKm2 ? ' (raised to the AOO, ' + MAS.fmtKm2(R.cat.eooAdj) + ')' : '') +
       ' -> B1 size ' + R.cat.b1,
     'AOO: ' + MAS.fmt(R.aoo.areaKm2, 0) + ' km² (' + R.aoo.n + ' cells of ' + R.cfg.aooKm + ' km) -> B2 size ' + R.cat.b2 + '; upper bound ' + MAS.fmtKm2(MAS.aooUpper(R)),

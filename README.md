@@ -56,7 +56,7 @@ without an Earth Engine account, but cannot create export tasks (all results are
 | 1. Load the records | Panel 1: paste the table or type the asset id; choose the species and check the columns. |
 | 2. Choose the data | Panels 2–4d: land cover and years, AOO cell (2 km), protected areas, generation length, species habitat (classes, elevation). |
 | 3. Press Assess | Panel 5: the progress list shows each step; large ranges take a few minutes. |
-| 4. Check the records | Red List tab, section 8: exclude records with errors or historical records, then press Assess again. |
+| 4. Check the records | Red List tab, section 9: exclude records with errors or historical records, then press Assess again. |
 | 5. Read the evidence | Map, Time series, Conversion, Habitat, Threats, Climate and Protected areas tabs. |
 | 6. Decide | Red List tab: generation length, sub-criteria, population data, uncertainty; confirm habitat and threat codes. |
 | 7. Export | Summary tab: HTML report and CSV. Red List tab: Word supplementary information, SIS tables, IUCN map files. |
@@ -97,7 +97,7 @@ Three ways to give the data:
   19 *P. montana* records at (0, 0) are dropped as invalid, and the 10 records whose coordinates fall outside the
   declared country (GBIF flag *COUNTRY_COORDINATE_MISMATCH*; e.g. swapped or truncated coordinates) are put in
   *Exclude records* when the example is loaded (ids 11, 15, 16, 18, 20, 184, 231, 240, 246, 279; clear the box to
-  see their effect). Check the rest in the Red List tab, section 8 (centroids, precision, sea, urban, dates).
+  see their effect). Check the rest in the Red List tab, section 9 (centroids, precision, sea, urban, dates).
   Species names are the accepted names (GBIF *species*); the name on each specimen is in *verbatimScientificName*.
   The downloads hold only records with the GBIF issue *GEODETIC_DATUM_ASSUMED_WGS84*, so they are a subset of
   each species' GBIF records: an example, not an assessment.
@@ -243,6 +243,16 @@ area + ring under 4 million pixels (fragmentation at 30 m).
 
 * Criteria A–E with best estimates and plausible ranges; attitude to uncertainty (Guidelines 3.2); NT and DD
   rules (Guidelines 10.1); the category is the highest met by any criterion.
+* **Order of the IUCN summary sheet**: A (A1–A4, then the basis (a)–(e)), B (B1, B2, then (a) severely fragmented
+  or locations, (b) continuing decline (i)–(v), (c) extreme fluctuations (i)–(iv)), C (C1, C2 (a)(i), (a)(ii), (b)),
+  D (D, D1, D2) and E. Each criterion opens with its definition and thresholds and ends with a table of the
+  thresholds against the values of the taxon.
+* **Boxes ticked from the evidence**, shown under each box: A2 and basis (c) from the habitat series, A3 when the
+  bioclimate model has run, (a) severely fragmented when > 50% of the AOO habitat is in small isolated patches,
+  (b)(ii) when occupied cells lost all habitat, (b)(iii) when the decline is observed or inferred (Guidelines 4.6),
+  (b)(v) when C2 is ticked. A box changed by the assessor keeps that choice; "Reset the boxes to the evidence"
+  undoes it. D2 and the extreme fluctuations are never ticked by the app. Several A sub-criteria can be ticked
+  together (e.g. A2c+3c).
 * **Record checks**: country centroids, coordinate precision, records at sea or in urban areas, duplicates,
   historical records.
 * **Coded fields**: countries and sub-country units (FAO GAUL) with presence, origin and seasonality;
@@ -393,7 +403,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 * **Preliminary assessments**: inputs that satellite data cannot give (population size, generation length,
   dispersal, fluctuations, threats not visible from space) must come from the assessor.
 * **Records**: results depend on the quality and coverage of the occurrence data; check the records before
-  deciding (Red List tab, section 8).
+  deciding (Red List tab, section 9).
 * **Land cover**: MapBiomas is always used where it exists; records outside its countries are covered by GLC_FCS30D
   (beneath MapBiomas, and the period becomes the years both map, ending in 2022). GLC_FCS30D and Esri have no pasture
   class (pasture is grassland, natural) and count plantations as forest or trees, so conversion to them is not seen.
@@ -416,6 +426,7 @@ species (or a sample of the table), the settings, the tab and the message shown.
 
 | Version | Changes |
 |---|---|
+| **2.5.0** | Red List tab in the order of the IUCN summary sheet of the five criteria, each with its definition, thresholds and a table of thresholds against the values of the taxon; every sub-criterion shows the evidence linked to it. Boxes are ticked from the evidence (A2, A3 with the bioclimate model, basis (c), severe fragmentation, (b)(ii), (b)(iii), (b)(v)) and keep any change made by the assessor (button to reset). A1-A4 can be ticked together and the one reaching the highest category leads (e.g. EN A2c+3c); basis (a) is dropped for A3. Since (b)(iii) is now ticked when the decline is inferred, the inferred decline enters the best estimate (in 2.3.0 it only set the highest plausible category); untick it to return to that behaviour. Taxon, system and use moved next to the coded fields. |
 | **2.4.0** | Global data outside MapBiomas, which stays the product wherever it exists. Land cover: records in countries without MapBiomas are covered by GLC_FCS30D (30 m, 1985–2022, 35 classes, Zhang et al. 2024) beneath MapBiomas, and the period becomes the years both map; Auto uses MapBiomas whenever a record falls in its countries and GLC_FCS30D alone otherwise (Esri 10 m stays as an option, now to 2025). Fire: MODIS MCD64A1 (VIIRS VNP64A1 for full years MODIS lacks) in countries without MapBiomas Fire; the fire evidence floor becomes one 500 m pixel there. Deforestation and secondary vegetation: JRC Tropical Moist Forests (undisturbed or degraded = primary, regrowth = secondary) and Hansen GFC tree cover loss outside the TMF footprint, recoded to the MapBiomas classes. New habitat, threat and AOH-preset mappings for the GLC_FCS30D classes; references added to the data sources. New built-in example (module `examples.js`): GBIF specimens of *Prepusa montana* (Brazil, MapBiomas), *Centaurium erythraea* (Germany) and *Sebaea macrophylla* (South Africa), with the records flagged by GBIF as outside the declared country proposed for exclusion. New *PA context* tab (module `pa_context.js`): one or more protected areas (WDPA search by name or id, map click, or the areas with records of the current species) and a 5–100 km ring around each, with land cover and conversion, fire, deforestation, fragmentation and climate inside vs around. Landslides in the Threats tab (module `landslide.js`): susceptibility (NASA) and hazard (Arup/World Bank) uploaded as assets, events of the NASA Global Landslide Catalog, and threat 10.3 in the IUCN coding. |
 | **2.3.0** | Criterion B under uncertainty (Guidelines 3.2.4). Continuing decline (b) is now also *inferred* from the evidence: primary vegetation cleared (MapBiomas Deforestation and Secondary Vegetation) or converted land grown inside the occupied cells by ≥ 1 ha in the last 10 years (Guidelines 4.6); AOH change, edge increase and fire are shown as supporting evidence. An inferred decline is never ticked by itself: it sets the highest plausible category, which the precautionary attitude adopts (option in the Red List tab, section 6). Locations are also counted from the dominant threat in each occupied cell (converted class ≥ 5%, strict PAs apart, cells closer than the location grid joined; Guidelines 4.11); with the run's count they give a plausible range, unbounded when more than half of the cells have no threat (option a). D2 is flagged as plausible but never ticked (Guidelines 8). Fixes: WDPA ids read from WDPAID, SITE_ID or the name (the one-location-per-PA method counted every record as outside PAs); threats without any occupied cell ≥ 5% and fire below 1 ha are no longer suggested; no "NA%" severity; warnings for undated records and for records in land already converted in the first year; EOO below 100 km² shown with one decimal. |
 | **2.2.1** | Word export fixed for the Time series and Summary tabs (error "Widgets can only be added to one panel at a time" when the tab was drawn again during the export). The tables of annual land cover and of transitions by country and protection are built in the browser from the results already loaded, so their CSV links and the Word export no longer wait for a new server computation; a server table that does not answer in 90 s is left out of the Word file and keeps its CSV link in the tab. |

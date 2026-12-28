@@ -139,7 +139,7 @@ function loadExample() {
   setSpecies(MAS.uniq(MAS.EXAMPLE_ROWS.map(function (r) { return r[0]; })));
   MAS.dataInfo.setValue('Built-in example: ' + MAS.EXAMPLE_ROWS.length + ' rows - ' + MAS.EXAMPLE_NAME + '. Records as downloaded from GBIF: ' +
     'records ' + MAS.EXAMPLE_EXCLUDE.join(', ') + ' (coordinates outside the declared country, GBIF flag) are proposed in "Exclude records"; ' +
-    'records at (0, 0) are dropped. Check the others in the Red List tab, section 8.');
+    'records at (0, 0) are dropped. Check the others in the Red List tab, section 9.');
   if (!MAS.trim(MAS.excludeBox.getValue() || '')) MAS.excludeBox.setValue(MAS.EXAMPLE_EXCLUDE.join(', '));
 }
 function readAsset() {

@@ -35,7 +35,7 @@ exports.run = function () {
     ['Load the records', 'Panel 1. Paste the table or type the asset id; choose the species and check the columns.'],
     ['Choose the data', 'Panels 2-4d. Land cover and years, AOO cell (2 km), protected areas, generation length, species habitat (classes, elevation).'],
     ['Press Assess', 'Panel 5. The progress list shows each step; large ranges take a few minutes.'],
-    ['Check the records', 'Red List tab, section 8. Exclude records with errors or historical records, then press Assess again.'],
+    ['Check the records', 'Red List tab, section 9. Exclude records with errors or historical records, then press Assess again.'],
     ['Read the evidence', 'Map, Time series, Conversion, Habitat, Threats, Climate and Protected areas tabs.'],
     ['Decide', 'Red List tab: generation length, sub-criteria, population data, uncertainty; confirm habitat and threat codes.'],
     ['Export', 'Summary tab: HTML report and CSV. Red List tab: Word supplementary information, SIS tables, IUCN map files.']];

@@ -112,6 +112,9 @@
  *   welcome      welcome screen
  *
  * VERSIONS
+ *   2.5.0  Red List tab in the order of the IUCN summary sheet (A1-A4 and basis; B1, B2, (a), (b)(i-v), (c)(i-iv);
+ *          C1, C2; D, D1, D2; E), each criterion with its definition and a thresholds table; boxes ticked from the
+ *          evidence (kept when the assessor changes them); several A sub-criteria at once.
  *   2.4.0  outside MapBiomas: GLC_FCS30D land cover (30 m, 1985-2022) for records in countries without
  *          MapBiomas (beneath it, which stays the product wherever it exists); MODIS MCD64A1 / VIIRS VNP64A1
  *          burned area, JRC TMF and Hansen GFC for fire and deforestation where MapBiomas has none (fire

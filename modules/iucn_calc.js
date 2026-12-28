@@ -36,6 +36,10 @@ exports.define = function (ns) {
   MAS.catOfRed = catOfRed;
   MAS.aLetters = aLetters;
   MAS.critA = critA;
+  MAS.critA1 = critA1;
+  MAS.rlAuto = rlAuto;
+  MAS.rlAutoWhy = rlAutoWhy;
+  MAS.A_SUBS = ['A1', 'A2', 'A3', 'A4'];
   MAS.bDecDetail = bDecDetail;
   MAS.bFlDetail = bFlDetail;
   MAS.aooUpper = aooUpper;
@@ -79,7 +83,7 @@ function rlDefaults(R) {
   return {scope: 'Global', kingdom: 'PLANTAE', growthForm: 'Unknown', sysT: true, sysF: false, sysM: false,
     glMethod: 'DIRECT', glDirect: gl, glAfr: NaN, glMort: NaN, glRepro: NaN, glZ: 0.29, glJuv: NaN, glSeed: NaN,
     attitude: 'BEST', ddRule: true,
-    aSub: 'A2', a1rev: false, a1und: false, a1ceased: false, aPattern: 'EXP', aZ: 1, aQual: 'inferred', a4Back: NaN,
+    aSub: 'A2', aSubs: {A1: false, A2: true, A3: false, A4: false}, man: {}, a1rev: false, a1und: false, a1ceased: false, aPattern: 'EXP', aZ: 1, aQual: 'inferred', a4Back: NaN,
     aBasis: {a: false, b: false, c: true, d: false, e: false},
     nBest: NaN, nMin: NaN, nMax: NaN, c1g1: NaN, c1g2: NaN, c1g3: NaN, c2decline: false, c2ai: NaN, c2aii: NaN, c2b: false,
     d2threat: false, pE3: NaN, pE5: NaN, pE100: NaN,
@@ -88,6 +92,36 @@ function rlDefaults(R) {
     assessors: '', reviewers: '', contributors: '', compiler: '', citation: '', commonName: '', sel: {}};
 }
 function RL(R) { if (!R.RL) R.RL = rlDefaults(R); return R.RL; }
+// boxes ticked from the evidence (summary sheet order); a box the assessor changed (r.man) keeps the assessor's value
+function rlAutoWhy(R) {
+  var r = RL(R), dv = declineEvidence(R), cs = MAS.cellSummary(R);
+  var f = R.cfg && R.cfg.doHabitat && R.H && R.H.done ? MAS.fragSummary(R, R.year) : null, sdm = !!(R.SDM && R.SDM.done && isFinite(R.SDM.redBest));
+  var strong = dv.items.filter(function (e) { return e.strong; }).map(function (e) { return e.text; });
+  return {
+    'aSubs.A2': [true, 'past habitat (AOH) series ' + (R.yA !== undefined ? R.yA + '-' + R.y1 : '')],
+    'aSubs.A3': [sdm && r.sdmA3, sdm ? 'bioclimate model projected ' + MAS.fmt(R.SDM.redBest, 1) + '%' : 'bioclimate model not run'],
+    'aBasis.c': [true, 'decline in habitat measured from land cover'],
+    'assess.frag': [!!(f && f.total && f.isoPct > 50), f && f.total ? MAS.fmt(f.isoPct) + '% of the AOO habitat in small isolated patches (threshold > 50%)' : 'fragmentation not computed'],
+    'bDec.ii': [!!(cs && cs.lost > 0), cs ? cs.lost + ' of ' + cs.n + ' occupied cells lost all habitat since ' + R.yA : 'per-cell land cover not loaded'],
+    'bDec.iii': [dv.state !== 'NONE', dv.state === 'OBSERVED' ? 'observed: ' + strong.join('; ') : dv.state === 'INFERRED' ? 'inferred: ' + strong.join('; ') :
+      'no habitat loss above ' + MAS.fmtHa(MAS.MIN_EVID_KM2) + ' in the last 10 years'],
+    'bDec.v': [!!r.c2decline, r.c2decline ? 'continuing decline of mature individuals given in C2' : 'needs population data (C2)']};
+}
+function rlAuto(R) {
+  var r = RL(R), w = rlAutoWhy(R);
+  r.man = r.man || {};
+  if (!r.aSubs) { r.aSubs = {A1: false, A2: false, A3: false, A4: false}; r.aSubs[r.aSub || 'A2'] = true; }
+  Object.keys(w).forEach(function (k) {
+    if (r.man[k]) return;
+    var p = k.split('.'), o = p[0] === 'assess' ? R.assess : r[p[0]];
+    if (o) o[p[1]] = w[k][0];
+  });
+  if (R.assess) {
+    R.assess.decline = ['i', 'ii', 'iii', 'iv', 'v'].some(function (k) { return r.bDec[k]; });
+    R.assess.fluct = ['i', 'ii', 'iii', 'iv'].some(function (k) { return r.bFl[k]; });
+  }
+  return w;
+}
 function genLength(R) {
   var r = RL(R), m = r.glMethod, gl = NaN, how = 'not given';
   if (m === 'DIRECT' && r.glDirect > 0) { gl = r.glDirect; how = 'given directly (' + r.glDirect + ' years)'; }
@@ -166,10 +200,33 @@ function catOfRed(sub, red) {
   if (!isFinite(red)) return 'NA';
   return red >= t.CR ? 'CR' : red >= t.EN ? 'EN' : red >= t.VU ? 'VU' : red >= t.NT ? 'NT' : 'LC';
 }
-function aLetters(R) { var b = RL(R).aBasis; return ['a', 'b', 'c', 'd', 'e'].filter(function (k) { return b[k]; }).join('') || 'c'; }
+function aLetters(R, sub) {   // (a) direct observation cannot be used for A3
+  var b = RL(R).aBasis;
+  return ['a', 'b', 'c', 'd', 'e'].filter(function (k) { return b[k] && !(k === 'a' && sub === 'A3'); }).join('') || 'c';
+}
+// Criterion A: every ticked sub-criterion (A1-A4) is evaluated; the one reaching the highest category leads, and all that reach it are listed
 function critA(R) {
+  var r = RL(R), on = MAS.A_SUBS.filter(function (s) { return r.aSubs ? r.aSubs[s] : s === (r.aSub || 'A2'); });
+  if (!on.length) {
+    var x = critA1(R, 'A2');
+    return MAS.merge(x, {subs: [], category: 'NA', catLow: 'NA', catHigh: 'NA', code: 'not applied (no sub-criterion A1-A4 ticked)', label: null});
+  }
+  var all = on.map(function (s) { return critA1(R, s); }), lead = all[0];
+  all.forEach(function (a) { if ((MAS.CAT_RANK[a.category] || 0) > (MAS.CAT_RANK[lead.category] || 0)) lead = a; });
+  var out = MAS.merge({}, lead);
+  out.subs = all;
+  out.catLow = all.reduce(function (m, a) { return maxCat(m, a.catLow); }, 'NA');
+  out.catHigh = all.reduce(function (m, a) { return maxCat(m, a.catHigh); }, 'NA');
+  var met = all.filter(function (a) { return a.category === lead.category && a.label; });
+  if (MAS.isThreatened(lead.category) && met.length > 1) {
+    out.label = met.map(function (a, i) { return i ? a.label.slice(1) : a.label; }).join('+');
+    out.code = lead.category + ' ' + out.label;
+  }
+  return out;
+}
+function critA1(R, sub) {
   var r = RL(R), W = windowYears(R), z = r.aZ > 0 ? r.aZ : 1;
-  var sub = r.aSub || 'A2', a1ok = r.a1rev && r.a1und && r.a1ceased, note = '';
+  var a1ok = r.a1rev && r.a1und && r.a1ceased, note = '';
   if (sub === 'A1' && !a1ok) { note = 'A1 needs causes reversible AND understood AND ceased: A2 thresholds used.'; }
   var thrSub = sub === 'A1' && !a1ok ? 'A2' : sub;
   var y1 = Math.max(R.y1, MAS.THIS_YEAR), t0, t1, past = true;   // the window ends now (Guidelines 4.5: the most recent 10 years / 3 generations)
@@ -196,7 +253,7 @@ function critA(R) {
   }
   var E = R.hasB ? one('EOO') : null, A = one('AOO');
   var M = E || A;
-  var out = {sub: sub, thrSub: thrSub, window: W, from: t0, to: t1, z: z, note: note, letters: aLetters(R), qualifier: past ? r.aQual : 'projected',
+  var out = {sub: sub, thrSub: thrSub, window: W, from: t0, to: t1, z: z, note: note, letters: aLetters(R, sub), qualifier: past ? r.aQual : 'projected',
     reductionEoo: E ? E.best : NaN, reductionAoo: A ? A.best : NaN, E: E, A: A, basis: E ? 'EOO habitat (AOH)' : 'AOO habitat (AOH)'};
   if (!M) { out.reduction = NaN; out.category = 'NA'; out.catLow = 'NA'; out.catHigh = 'NA'; out.code = 'NA (no habitat series)'; return out; }
   out.habReduction = M.best;
@@ -365,7 +422,8 @@ function declineBasisText(R) {
   if (!(R.assess && R.assess.decline)) return 'not applied';
   if (R.declineInferred) return R.declineBasis;
   var e = declineEvidence(R).items.filter(function (x) { return x.strong; }).map(function (x) { return x.text; });
-  return 'ticked by the assessor' + (e.length ? '; evidence: ' + e.join('; ') : ' (no land-cover evidence: justify it)');
+  var man = RL(R).man || {}, byHand = ['i', 'ii', 'iii', 'iv', 'v'].some(function (k) { return man['bDec.' + k]; });
+  return (byHand ? 'ticked by the assessor' : 'inferred from the evidence') + (e.length ? '; evidence: ' + e.join('; ') : ' (no land-cover evidence: justify it)');
 }
 // ---- locations from the threat in each occupied cell (Guidelines 4.11): cells with the same dominant threat (converted class >= 5%,
 //      as in the threat coding) and the same protection (strict PAs apart) closer than the location grid are one location;
@@ -429,6 +487,7 @@ function locRange(R) {
 // ---- all criteria, plausible range, attitude to uncertainty (Guidelines 3.2; Standards 2.6), NT and DD rules
 function rlCategories(R) {
   var r = RL(R);
+  rlAuto(R);
   var dv = declineEvidence(R), lr = locRange(R), dec = !!(R.assess && R.assess.decline), bPl = !dec && r.bPlaus && dv.state !== 'NONE';
   var A = critA(R), B = critB(R), Bup = critB(R, aooUpper(R));
   var Blo = critB(R, aooUpper(R), lr.max), Bhi = critB(R, undefined, lr.min, dec || bPl);   // plausible ends: upper AOO + most locations; inferred decline + fewest locations
